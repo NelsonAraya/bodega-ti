@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+[x-cloak] { display: none !important; }
+
+@layer base {
+    body {
+        @apply bg-gray-50 text-gray-700;
+    }
+
+    /* Fondo suave con un toque de color de marca en la parte superior */
+    .fondo-app {
+        background:
+            radial-gradient(1200px 400px at 10% -10%, rgb(227 235 252 / 0.9), transparent 60%),
+            radial-gradient(900px 360px at 100% -5%, rgb(209 250 229 / 0.45), transparent 60%),
+            theme('colors.gray.50');
+    }
+
+    /* Tablas: encabezado más liviano y filas más aireadas */
+    table thead {
+        @apply bg-gray-50/80;
+    }
+    table thead th {
+        @apply font-semibold text-gray-500;
+        letter-spacing: 0.04em;
+    }
+    table tbody tr {
+        @apply transition-colors;
+    }
+
+    /* Tarjetas: que el contenido respete las esquinas redondeadas */
+    .overflow-x-auto.bg-white {
+        @apply rounded-lg;
+    }
+
+    ::selection {
+        @apply bg-indigo-100 text-indigo-900;
+    }
+}
