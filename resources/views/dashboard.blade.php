@@ -83,6 +83,7 @@
                     </div>
                     <a href="{{ route('alertas.stock') }}" class="text-sm text-indigo-600 hover:text-indigo-900">Ver listado de reposición &rarr;</a>
                 </div>
+                <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-100 text-sm">
                     <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
                         <tr>
@@ -109,6 +110,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                </div>
                 @if ($totalAlertas > $bajoStock->count())
                     <div class="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">
                         Mostrando {{ $bajoStock->count() }} de {{ $totalAlertas }}. <a href="{{ route('alertas.stock') }}" class="text-indigo-600 hover:text-indigo-900">Ver todos</a>

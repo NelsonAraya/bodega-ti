@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-xl font-semibold leading-tight text-gray-800">Centros de costo</h2>
             @can('operar')
                 <a href="{{ route('departamentos.create') }}"><x-primary-button type="button">+ Nuevo centro de costo</x-primary-button></a>

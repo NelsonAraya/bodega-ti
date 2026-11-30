@@ -29,7 +29,7 @@
                         @endforeach
                     </x-select-input>
                 </div>
-                <div x-show="periodo === 'personalizado'" x-cloak class="flex gap-2">
+                <div x-show="periodo === 'personalizado'" x-cloak class="flex flex-wrap gap-2">
                     <div>
                         <x-input-label value="Desde" class="text-xs" />
                         <x-text-input type="date" name="desde" value="{{ request('desde', $desde->toDateString()) }}" x-bind:disabled="periodo !== 'personalizado'" />

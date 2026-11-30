@@ -14,7 +14,7 @@
                 Solicitud <span class="font-mono">{{ $solicitud->folio }}</span>
                 <x-estado-solicitud :estado="$solicitud->estado" class="ms-2 align-middle" />
             </h2>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 @if ($despachar)
                     <a href="{{ route('salidas.create', ['solicitud' => $solicitud->id]) }}"><x-primary-button type="button">Despachar (acta de entrega)</x-primary-button></a>
                 @endif

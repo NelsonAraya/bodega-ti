@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-xl font-semibold leading-tight text-gray-800">Usuarios</h2>
             <a href="{{ route('usuarios.create') }}"><x-primary-button type="button">+ Nuevo usuario</x-primary-button></a>
         </div>

@@ -168,7 +168,7 @@
                     <x-input-error :messages="$errors->get('observaciones')" class="mt-2" />
                 </div>
 
-                <div class="flex items-center justify-end gap-3">
+                <div class="flex flex-wrap items-center justify-end gap-3">
                     <a href="{{ route('entradas.index') }}" class="inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition ease-in-out duration-150 focus:outline-none focus:ring-4 disabled:opacity-50 border border-gray-200 bg-white text-gray-700 shadow-xs hover:bg-gray-50 hover:border-gray-300 focus:ring-indigo-100">Cancelar</a>
                     <x-primary-button onclick="return confirm('¿Confirmar la entrada? Se generará el acta de recepción y se sumará el stock. Un acta emitida no se puede editar.')">
                         Registrar entrada y generar acta

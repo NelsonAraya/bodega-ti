@@ -107,6 +107,7 @@
                             <x-secondary-button type="button" @click="agregar()">+ Agregar producto</x-secondary-button>
                         </div>
 
+                        <div class="overflow-x-auto">
                         <table class="min-w-full text-sm">
                             <thead class="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
                                 <tr>
@@ -145,6 +146,7 @@
                                 </template>
                             </tbody>
                         </table>
+                        </div>
                     </div>
 
                     <div class="bg-white p-6 shadow-sm sm:rounded-lg">
@@ -154,7 +156,7 @@
                         <x-input-error :messages="$errors->get('comentario')" class="mt-2" />
                     </div>
 
-                    <div class="flex items-center justify-end gap-3">
+                    <div class="flex flex-wrap items-center justify-end gap-3">
                         <a href="{{ route('solicitudes.index') }}" class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-xs transition hover:border-gray-300 hover:bg-gray-50">Cancelar</a>
                         <x-primary-button>Enviar solicitud</x-primary-button>
                     </div>

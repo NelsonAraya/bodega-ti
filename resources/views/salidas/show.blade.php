@@ -5,7 +5,7 @@
                 Acta de entrega <span class="font-mono">{{ $salida->folio }}</span>
                 <x-estado-acta :estado="$salida->estado" class="ms-2 align-middle" />
             </h2>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 <a href="{{ route('salidas.acta', $salida) }}" target="_blank"><x-primary-button type="button">Ver / imprimir acta PDF</x-primary-button></a>
                 <a href="{{ route('salidas.acta', [$salida, 'descargar' => 1]) }}"><x-secondary-button type="button">Descargar PDF</x-secondary-button></a>
             </div>
