@@ -105,7 +105,7 @@
         // Firma con el dedo desde el celular (si la hay) y QR para firmar (si está pendiente y vigente)
         $firma = $salida->firmaImagenDataUri();
         $firmaBodega = $salida->firmaBodegaDataUri();
-        $qr = $salida->qrVigente() ? \App\Support\Qr::dataUri($salida->urlFirma(), 240) : null;
+        $qr = $salida->qrVigente() ? \App\Support\Qr::dataUri($salida->urlFirma(), 400) : null;
     @endphp
     <table class="firmas{{ $firma || $firmaBodega ? ' con-firma' : '' }}">
         @if ($firma || $firmaBodega)
@@ -140,7 +140,7 @@
     @if ($qr)
         <table class="qr-firma">
             <tr>
-                <td style="width: 78px;"><img src="{{ $qr }}"></td>
+                <td style="width: 123px;"><img src="{{ $qr }}"></td>
                 <td>
                     <strong>¿Prefiere firmar desde su celular?</strong><br>
                     Escanee este código con la cámara, ingrese su RUT y firme con el dedo o envíe una foto de esta acta firmada.<br>
