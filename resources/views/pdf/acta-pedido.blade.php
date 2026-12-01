@@ -1,4 +1,3 @@
-@use('App\Support\Rut')
 @php
     $aprobada = $solicitud->fueAprobada();
     $vigentes = $solicitud->salidas->reject(fn ($s) => $s->estaAnulada());
@@ -102,7 +101,7 @@
         </tfoot>
     </table>
 
-    {{-- Observaciones y firmas van siempre juntas: si no caben, pasan completas a la hoja siguiente --}}
+    {{-- Comentario y revisión van siempre juntos: si no caben, pasan completos a la hoja siguiente --}}
     <div class="cierre">
     <div class="seccion">Comentario del solicitante</div>
     <div class="obs">{{ $solicitud->comentario ?: 'Sin comentario.' }}</div>
@@ -136,31 +135,7 @@
             @endif
         </table>
     @endif
-
-    <table class="firmas">
-        <tr>
-            <td>
-                <div class="linea">
-                    <div class="rol">Solicita</div>
-                    {{ $solicitud->solicitante_nombre }}<br>
-                    RUT: {{ Rut::formatear($solicitud->solicitante_rut) ?: '______________' }}<br>
-                    {{ $solicitud->solicitante_cargo ? $solicitud->solicitante_cargo.' · ' : '' }}{{ $solicitud->departamento->nombre }}
-                </div>
-            </td>
-            <td>
-                <div class="linea">
-                    <div class="rol">{{ $solicitud->revisada_at ? 'Revisa' : 'Recibe solicitud' }} ({{ config('bodega.unidad') }})</div>
-                    @if ($solicitud->revisadaPor)
-                        {{ $solicitud->revisadaPor->name }}<br>
-                        RUT: {{ $solicitud->revisadaPor->rut_formateado ?: '______________' }}<br>
-                        {{ $solicitud->revisadaPor->cargo ?: config('bodega.unidad') }}
-                    @else
-                        <br>RUT: ______________<br>{{ config('bodega.unidad') }}
-                    @endif
-                </div>
-            </td>
-        </tr>
-    </table>
+    {{-- Sin firmas: se firma en el acta de entrega (AE) con que se despacha la solicitud --}}
     </div>
 </body>
 </html>

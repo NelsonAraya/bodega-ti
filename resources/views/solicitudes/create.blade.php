@@ -1,6 +1,10 @@
 @php
     $usuario = auth()->user();
     $unidades = $categorias->flatMap->productos->mapWithKeys(fn ($p) => [$p->id => $p->unidad_medida]);
+    // Buscador de productos (igual que en entradas y salidas): por nombre, código y categoría
+    $opcionesProductos = $categorias->flatMap(fn ($c) => $c->productos->map(fn ($p) => [
+        'id' => $p->id, 'texto' => $p->nombre, 'detalle' => $p->codigo.' · '.$c->nombre, 'claves' => $p->codigo,
+    ]))->sortBy('texto', SORT_NATURAL | SORT_FLAG_CASE)->values();
     $itemsIniciales = old('items', [['producto_id' => '', 'cantidad' => 1]]);
     // Si el solicitante tiene un solo centro autorizado, queda elegido
     $centroInicial = old('departamento_id', $departamentos->count() === 1 ? $departamentos->first()->id : '');
@@ -107,7 +111,7 @@
                             <x-secondary-button type="button" @click="agregar()">+ Agregar producto</x-secondary-button>
                         </div>
 
-                        <div class="overflow-x-auto">
+                        <div class="overflow-x-auto md:overflow-visible">
                         <table class="min-w-full text-sm">
                             <thead class="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
                                 <tr>
@@ -120,17 +124,8 @@
                                 <template x-for="(item, i) in items" :key="item.key">
                                     <tr class="border-t border-gray-100 align-top">
                                         <td class="py-2 pe-2">
-                                            <select :name="`items[${i}][producto_id]`" x-model="item.producto_id" required
-                                                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                                <option value="">— Seleccione —</option>
-                                                @foreach ($categorias as $categoria)
-                                                    <optgroup label="{{ $categoria->nombre }}">
-                                                        @foreach ($categoria->productos as $producto)
-                                                            <option value="{{ $producto->id }}">{{ $producto->nombre }}{{ $producto->modelo ? ' ('.$producto->modelo.')' : '' }}</option>
-                                                        @endforeach
-                                                    </optgroup>
-                                                @endforeach
-                                            </select>
+                                            <x-buscador-select name-js="`items[${i}][producto_id]`" :opciones="$opcionesProductos" x-model="item.producto_id" class="min-w-64"
+                                                               placeholder="— Seleccione el producto —" buscar-placeholder="Nombre, código o categoría..." />
                                             <template x-for="msg in (errores[`items.${i}.producto_id`] || [])"><p class="mt-1 text-xs text-red-600" x-text="msg"></p></template>
                                         </td>
                                         <td class="px-2 py-2">
