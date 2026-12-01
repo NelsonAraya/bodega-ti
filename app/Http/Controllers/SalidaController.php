@@ -11,10 +11,10 @@ use App\Models\Receptor;
 use App\Models\Salida;
 use App\Models\Solicitud;
 use App\Rules\RutValido;
+use App\Services\CorreoActa;
 use App\Services\InventarioService;
 use App\Services\StockInsuficienteException;
 use App\Support\Rut;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -199,7 +199,7 @@ class SalidaController extends Controller
 
     public function show(Salida $salida)
     {
-        $salida->load(['detalles.producto.categoria', 'departamento', 'usuario', 'anuladaPor', 'solicitud']);
+        $salida->load(['detalles.producto.categoria', 'departamento', 'usuario', 'anuladaPor', 'solicitud', 'receptor', 'correos.usuario']);
 
         return view('salidas.show', compact('salida'));
     }
@@ -207,9 +207,7 @@ class SalidaController extends Controller
     /** Acta de entrega en PDF (?descargar=1 para descargar en vez de ver). */
     public function acta(Request $request, Salida $salida)
     {
-        $salida->load(['detalles.producto', 'departamento', 'usuario', 'anuladaPor', 'solicitud']);
-
-        $pdf = Pdf::loadView('pdf.acta-entrega', ['salida' => $salida])->setPaper('letter');
+        $pdf = $salida->pdfActa();
         $archivo = "Acta-Entrega-{$salida->folio}.pdf";
 
         return $request->boolean('descargar') ? $pdf->download($archivo) : $pdf->stream($archivo);
@@ -237,6 +235,27 @@ class SalidaController extends Controller
 
         return back()->with('success', "Código QR nuevo para el acta {$salida->folio}. Vence el "
             .$salida->firma_qr_expira_at->format('d-m-Y \a \l\a\s H:i').'. El código anterior ya no sirve.');
+    }
+
+    /** Envía el acta firmada por correo desde la pantalla del acta (bodega). */
+    public function enviarCorreo(Request $request, Salida $salida, CorreoActa $correo)
+    {
+        $datos = $request->validateWithBag('correo', [
+            'email' => ['required', 'email:rfc', 'max:150'],
+        ], [
+            'email.required' => 'Escriba el correo al que se enviará el acta.',
+            'email.email' => 'El correo no es válido.',
+        ]);
+
+        if (! $salida->admiteCorreo()) {
+            return back()->with('error', "El acta {$salida->folio} aún no está firmada; solo se envían por correo actas firmadas.");
+        }
+
+        if (! $correo->enviar($salida, $datos['email'], 'bodega', $request->user(), $request->ip())) {
+            return back()->with('error', 'No se pudo enviar el correo. Revise la configuración del servidor de correo o intente más tarde.');
+        }
+
+        return back()->with('success', "Acta {$salida->folio} enviada a {$datos['email']}.");
     }
 
     /** Estado del acta (la pantalla del acta lo consulta para enterarse cuando firman desde el celular). */

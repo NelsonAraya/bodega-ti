@@ -140,6 +140,26 @@ class Salida extends Model
             : null;
     }
 
+    /** Envíos por correo del acta firmada (2026-12-01). */
+    public function correos(): HasMany
+    {
+        return $this->hasMany(SalidaCorreo::class)->latest('id');
+    }
+
+    /** Solo se envía por correo un acta firmada (con firma del celular, foto o escaneo). */
+    public function admiteCorreo(): bool
+    {
+        return $this->estado === 'firmada';
+    }
+
+    /** Acta de entrega en PDF (pantalla, descarga y correo). */
+    public function pdfActa(): \Barryvdh\DomPDF\PDF
+    {
+        $this->loadMissing(['detalles.producto', 'departamento', 'usuario', 'anuladaPor', 'solicitud']);
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.acta-entrega', ['salida' => $this])->setPaper('letter');
+    }
+
     public function movimientos(): MorphMany
     {
         return $this->morphMany(Movimiento::class, 'documento');

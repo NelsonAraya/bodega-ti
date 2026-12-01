@@ -13,8 +13,37 @@
             <h2 class="mt-4 text-lg font-semibold text-gray-800">¡Acta firmada!</h2>
             <p class="mt-2 text-sm text-gray-600">
                 El acta de entrega <span class="font-mono font-semibold">{{ $salida->folio }}</span> quedó firmada en el sistema.
-                Ya puede cerrar esta página.
             </p>
+        </div>
+
+        {{-- Copia del acta firmada por correo (solo desde este mismo celular, poco después de firmar) --}}
+        <div class="mt-2 border-t border-gray-100 pt-5">
+            @if (session('correo_ok'))
+                <div class="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">
+                    Enviamos el acta firmada a <strong>{{ session('correo_ok') }}</strong>. Revise también la carpeta de correo no deseado.
+                </div>
+            @endif
+            @if (session('correo_error'))
+                <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{{ session('correo_error') }}</div>
+            @endif
+
+            @if ($puedeEnviar)
+                <form method="POST" action="{{ route('firma.salida.correo', $salida) }}" class="mt-4 space-y-3"
+                      x-data="{ enviando: false }" @submit="enviando = true">
+                    @csrf
+                    <div>
+                        <x-input-label for="email" :value="session('correo_ok') ? '¿Enviar a otro correo?' : '¿Quiere recibir el acta firmada en su correo?'" />
+                        <x-text-input id="email" name="email" type="email" inputmode="email" class="mt-1 block w-full"
+                                      :value="old('email')" placeholder="nombre@correo.cl" required />
+                        <x-input-error :messages="$errors->get('email')" class="mt-2" />
+                    </div>
+                    <x-primary-button class="w-full justify-center py-3 text-base" x-bind:disabled="enviando">
+                        <span x-text="enviando ? 'Enviando...' : 'Enviar acta a mi correo'"></span>
+                    </x-primary-button>
+                </form>
+            @endif
+
+            <p class="mt-4 text-center text-sm text-gray-500">Ya puede cerrar esta página.</p>
         </div>
     @elseif ($estado === 'error')
         <div class="py-4 text-center">

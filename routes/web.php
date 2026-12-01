@@ -75,6 +75,7 @@ Route::middleware('auth')->group(function () {
         Route::post('salidas/{salida}/firmada', [SalidaController::class, 'subirFirmada'])->name('salidas.firmada.store');
         Route::post('salidas/{salida}/anular', [SalidaController::class, 'anular'])->name('salidas.anular');
         Route::post('salidas/{salida}/firma-qr', [SalidaController::class, 'renovarQr'])->name('salidas.firma-qr');
+        Route::post('salidas/{salida}/correo', [SalidaController::class, 'enviarCorreo'])->middleware('throttle:10,1')->name('salidas.correo');
 
         // Revisión de solicitudes
         Route::post('solicitudes/{solicitud}/aprobar', [SolicitudController::class, 'aprobar'])->name('solicitudes.aprobar');
@@ -120,5 +121,7 @@ Route::middleware('auth')->group(function () {
 */
 Route::get('firmar/acta-entrega/{salida}', [FirmaActaController::class, 'show'])->name('firma.salida');
 Route::post('firmar/acta-entrega/{salida}', [FirmaActaController::class, 'store'])->middleware('throttle:10,1')->name('firma.salida.store');
+// Copia por correo: solo desde el mismo navegador que acaba de firmar (sesión), máximo 3 envíos por acta
+Route::post('firmar/acta-entrega/{salida}/correo', [FirmaActaController::class, 'correo'])->middleware('throttle:10,1')->name('firma.salida.correo');
 
 require __DIR__.'/auth.php';

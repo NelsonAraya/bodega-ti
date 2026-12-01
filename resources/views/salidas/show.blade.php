@@ -8,6 +8,11 @@
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('salidas.acta', $salida) }}" target="_blank"><x-primary-button type="button">Ver / imprimir acta PDF</x-primary-button></a>
                 <a href="{{ route('salidas.acta', [$salida, 'descargar' => 1]) }}"><x-secondary-button type="button">Descargar PDF</x-secondary-button></a>
+                @if ($salida->admiteCorreo())
+                    @can('operar')
+                        <x-secondary-button type="button" x-data x-on:click.prevent="$dispatch('open-modal', 'enviar-correo')">Enviar por correo</x-secondary-button>
+                    @endcan
+                @endif
             </div>
         </div>
     </x-slot>
@@ -90,6 +95,8 @@
             @endif
 
             @include('salidas._firma-qr')
+
+            @include('salidas._correo')
 
             @include('actas._gestion', ['acta' => $salida, 'rutas' => 'salidas', 'efectoAnulacion' => 'Lo entregado volverá al stock de bodega.'
                 .($salida->solicitud ? " Las unidades volverán a quedar por entregar en la solicitud {$salida->solicitud->folio}." : '')])

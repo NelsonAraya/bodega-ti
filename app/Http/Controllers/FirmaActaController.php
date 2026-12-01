@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Salida;
+use App\Services\CorreoActa;
 use App\Support\ImagenFirma;
 use App\Support\Rut;
 use Illuminate\Http\Request;
@@ -24,11 +25,22 @@ class FirmaActaController extends Controller
 {
     private const DISCO = 'local';
 
+    /** Minutos después de firmar en que se puede pedir la copia por correo desde el mismo celular. */
+    private const MINUTOS_CORREO = 30;
+
+    /** Máximo de envíos por correo desde el celular para una misma acta. */
+    private const MAX_CORREOS = 3;
+
     public function show(Request $request, Salida $salida)
     {
-        // Recién firmada: se muestra la confirmación (el enlace ya no sirve para volver a firmar)
-        if (session('firma_ok') === $salida->id) {
-            return view('firma.salida', ['salida' => $salida, 'estado' => 'listo']);
+        // Recién firmada en este celular: confirmación y opción de enviarse el acta por correo
+        // (el enlace ya no sirve para volver a firmar)
+        if ($this->firmadaAqui($salida)) {
+            return view('firma.salida', [
+                'salida' => $salida,
+                'estado' => 'listo',
+                'puedeEnviar' => $salida->correos()->where('origen', 'celular')->count() < self::MAX_CORREOS,
+            ]);
         }
 
         if ($problema = $this->problema($request, $salida)) {
@@ -101,8 +113,45 @@ class FirmaActaController extends Controller
                 'problema' => 'El acta cambió mientras la firmaba (fue anulada, ya se firmó o se generó otro código). Consulte en la bodega.'], 410);
         }
 
+        // Este celular queda autorizado un rato para pedir la copia por correo
+        session()->put("firma_reciente.{$salida->id}", now()->addMinutes(self::MINUTOS_CORREO)->timestamp);
+
         // Se vuelve a la misma dirección (así recargar la página no reenvía la firma)
-        return redirect()->to($request->fullUrl())->with('firma_ok', $salida->id);
+        return redirect()->to($request->fullUrl());
+    }
+
+    /** Envía el acta firmada al correo que escribe quien recién la firmó en este celular. */
+    public function correo(Request $request, Salida $salida, CorreoActa $correo)
+    {
+        if (! $this->firmadaAqui($salida)) {
+            return response()->view('firma.salida', ['salida' => $salida, 'estado' => 'error',
+                'problema' => 'Ya no es posible enviar el acta por correo desde aquí. Pida una copia en la bodega.'], 410);
+        }
+
+        $datos = $request->validate([
+            'email' => ['required', 'email:rfc', 'max:150'],
+        ], [
+            'email.required' => 'Escriba su correo.',
+            'email.email' => 'El correo no es válido. Revíselo, por ejemplo: nombre@institucion.cl',
+        ]);
+
+        if ($salida->correos()->where('origen', 'celular')->count() >= self::MAX_CORREOS) {
+            return back()->with('correo_error', 'Ya se envió el acta varias veces desde aquí. Si necesita otra copia, pídala en la bodega.');
+        }
+
+        if (! $correo->enviar($salida, $datos['email'], 'celular', null, $request->ip())) {
+            return back()->withInput()->with('correo_error', 'No se pudo enviar el correo en este momento. Intente de nuevo o pida una copia en la bodega.');
+        }
+
+        return back()->with('correo_ok', $datos['email']);
+    }
+
+    /** True si esta acta se firmó desde este mismo navegador hace poco. */
+    private function firmadaAqui(Salida $salida): bool
+    {
+        $hasta = session("firma_reciente.{$salida->id}");
+
+        return $hasta && $hasta >= now()->timestamp && $salida->admiteCorreo();
     }
 
     /** Devuelve el motivo por el que el enlace no sirve, o null si se puede firmar. */
