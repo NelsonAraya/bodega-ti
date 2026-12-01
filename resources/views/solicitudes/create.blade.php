@@ -134,7 +134,7 @@
                                             <template x-for="msg in (errores[`items.${i}.producto_id`] || [])"><p class="mt-1 text-xs text-red-600" x-text="msg"></p></template>
                                         </td>
                                         <td class="px-2 py-2">
-                                            <input type="number" min="1" step="1" :name="`items[${i}][cantidad]`" x-model="item.cantidad" required
+                                            <input type="number" autocomplete="off" min="1" step="1" :name="`items[${i}][cantidad]`" x-model="item.cantidad" required
                                                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                                             <p class="mt-1 text-xs text-gray-500" x-text="unidades[item.producto_id] ?? ''"></p>
                                             <template x-for="msg in (errores[`items.${i}.cantidad`] || [])"><p class="mt-1 text-xs text-red-600" x-text="msg"></p></template>

@@ -172,6 +172,13 @@ class SalidaController extends Controller
             return back()->withInput()->with('error', $e->getMessage());
         }
 
+        // Código QR para que quien recibe firme desde su celular (si tiene RUT)
+        // (refresh: el estado "pendiente_firma" lo pone la base por defecto)
+        $salida->refresh()->renovarQr();
+
+        // Firma de quien entrega en bodega (copia de la firma de su Perfil)
+        $salida->estamparFirmaBodega($request->user());
+
         // Aviso si la entrega dejó productos en o bajo su stock mínimo
         $enAlerta = Producto::enAlerta()->whereIn('id', array_column($items, 'producto_id'))->orderBy('nombre')->get();
         $aviso = $enAlerta->isEmpty() ? null : 'Atención, stock bajo el mínimo: '.$enAlerta
@@ -217,6 +224,25 @@ class SalidaController extends Controller
     public function verFirmada(Request $request, Salida $salida)
     {
         return $this->mostrarActaFirmada($request, $salida);
+    }
+
+    /** Genera un código QR nuevo para firmar desde el celular (el anterior deja de servir). */
+    public function renovarQr(Salida $salida)
+    {
+        if (! $salida->admiteFirmaQr()) {
+            return back()->with('error', "El acta {$salida->folio} no se puede firmar con código QR.");
+        }
+
+        $salida->renovarQr();
+
+        return back()->with('success', "Código QR nuevo para el acta {$salida->folio}. Vence el "
+            .$salida->firma_qr_expira_at->format('d-m-Y \a \l\a\s H:i').'. El código anterior ya no sirve.');
+    }
+
+    /** Estado del acta (la pantalla del acta lo consulta para enterarse cuando firman desde el celular). */
+    public function estado(Salida $salida)
+    {
+        return response()->json(['estado' => $salida->estado]);
     }
 
     /** Anula el acta con motivo y revierte el stock. */

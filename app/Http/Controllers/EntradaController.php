@@ -92,6 +92,8 @@ class EntradaController extends Controller
         $datos['fecha'] = now();
 
         $entrada = $inventario->registrarEntrada($datos, $items, $request->user());
+        // Firma de quien recibe en bodega (copia de la firma de su Perfil)
+        $entrada->estamparFirmaBodega($request->user());
 
         // Aviso: solicitudes aprobadas que esperaban alguno de los productos que llegaron
         $esperando = \App\Models\Solicitud::esperando(array_column($items, 'producto_id'))->count();

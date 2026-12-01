@@ -101,7 +101,14 @@
     <div class="seccion">Observaciones</div>
     <div class="obs">{{ $entrada->observaciones ?: 'Sin observaciones.' }}</div>
 
-    <table class="firmas">
+    @php($firmaBodega = $entrada->firmaBodegaDataUri())
+    <table class="firmas{{ $firmaBodega ? ' con-firma' : '' }}">
+        @if ($firmaBodega)
+            <tr>
+                <td class="firma-img"></td>
+                <td class="firma-img"><img src="{{ $firmaBodega }}"></td>
+            </tr>
+        @endif
         <tr>
             <td>
                 <div class="linea">

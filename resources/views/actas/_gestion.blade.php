@@ -26,6 +26,8 @@
                 El escaneo firmado está cargado.
                 <a href="{{ route($rutas.'.firmada', $acta) }}" target="_blank" class="font-medium text-indigo-600 hover:text-indigo-900">Ver escaneo</a>
             </p>
+        @elseif ($acta->firma_metodo === 'pantalla')
+            <p class="text-gray-600">Firmada con el dedo desde el celular; la firma aparece en el acta PDF.</p>
         @else
             <p class="text-gray-600">Aún no se ha cargado el escaneo firmado de esta acta.</p>
         @endif
@@ -43,6 +45,8 @@
                         ·
                         <a href="{{ route($rutas.'.firmada', [$acta, 'descargar' => 1]) }}" class="font-medium text-indigo-600 hover:text-indigo-900">Descargar</a>
                     </p>
+                @elseif ($acta->firma_metodo === 'pantalla')
+                    <p class="mb-3 text-gray-600">Firmada con el dedo desde el celular; la firma aparece en el acta PDF. Si además tiene el acta en papel firmada, puede subir el escaneo.</p>
                 @else
                     <p class="mb-3 text-gray-600">Imprima el acta, hágala firmar y suba aquí el escaneo para dejarla en estado <strong>Firmada</strong>.</p>
                 @endif

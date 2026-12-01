@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Salida;
+use App\Support\ImagenFirma;
+use App\Support\Rut;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Firma del acta de entrega desde el celular (2026-12-01), SIN iniciar sesión.
+ *
+ * Quien recibe escanea el QR del acta. El enlace está firmado con la clave de la aplicación (no se puede
+ * adivinar ni cambiar de acta), vence a las 48 horas y sirve una sola vez. Para firmar debe escribir su RUT,
+ * que tiene que coincidir con el de la persona que recibe. Puede firmar con el dedo en la pantalla o sacar
+ * una foto del acta firmada en papel. Queda registro de fecha, RUT, IP y navegador.
+ */
+class FirmaActaController extends Controller
+{
+    private const DISCO = 'local';
+
+    public function show(Request $request, Salida $salida)
+    {
+        // Recién firmada: se muestra la confirmación (el enlace ya no sirve para volver a firmar)
+        if (session('firma_ok') === $salida->id) {
+            return view('firma.salida', ['salida' => $salida, 'estado' => 'listo']);
+        }
+
+        if ($problema = $this->problema($request, $salida)) {
+            return response()->view('firma.salida', ['salida' => $salida, 'estado' => 'error', 'problema' => $problema], 410);
+        }
+
+        $salida->load(['detalles.producto', 'departamento']);
+
+        return view('firma.salida', ['salida' => $salida, 'estado' => 'formulario']);
+    }
+
+    public function store(Request $request, Salida $salida)
+    {
+        if ($problema = $this->problema($request, $salida)) {
+            return response()->view('firma.salida', ['salida' => $salida, 'estado' => 'error', 'problema' => $problema], 410);
+        }
+
+        $datos = $request->validate([
+            'rut' => ['required', 'string', 'max:15'],
+            'metodo' => ['required', Rule::in(array_keys(Salida::METODOS_FIRMA))],
+            'firma' => ['exclude_unless:metodo,pantalla', 'required', 'string', 'max:800000'],
+            'foto' => ['exclude_unless:metodo,foto', 'required', 'file', 'mimes:jpg,jpeg,png', 'max:10240'],
+            'conforme' => ['accepted'],
+        ], [
+            'rut.required' => 'Ingrese su RUT.',
+            'firma.required' => 'Firme en el recuadro antes de enviar.',
+            'foto.required' => 'Saque la foto del acta firmada.',
+            'foto.mimes' => 'La foto debe ser JPG o PNG.',
+            'foto.max' => 'La foto no puede pesar más de 10 MB.',
+            'conforme.accepted' => 'Debe confirmar que recibe conforme.',
+        ]);
+
+        if (Rut::limpiar($datos['rut']) !== $salida->recibido_por_rut) {
+            throw ValidationException::withMessages(['rut' => 'El RUT no corresponde a la persona que recibe esta acta.']);
+        }
+
+        $base = "actas-firmadas/salidas/{$salida->anio}/{$salida->folio}";
+        $sello = now()->format('YmdHis');
+
+        if ($datos['metodo'] === 'pantalla') {
+            $ruta = "{$base}-firma-{$sello}.png";
+            Storage::disk(self::DISCO)->put($ruta, ImagenFirma::desdeDataUri($datos['firma']));
+            $columna = 'firma_imagen';
+        } else {
+            $foto = $request->file('foto');
+            $ruta = $foto->storeAs(dirname($base), basename($base)."-foto-{$sello}.".$foto->extension(), self::DISCO);
+            $columna = 'archivo_firmado';
+        }
+
+        // Actualización condicionada: si entretanto la anularon, la firmaron o generaron otro QR, no se guarda
+        $actualizadas = Salida::whereKey($salida->id)
+            ->where('estado', 'pendiente_firma')
+            ->where('firma_qr_expira_at', $salida->firma_qr_expira_at)
+            ->update([
+                'estado' => 'firmada',
+                $columna => $ruta,
+                'firma_metodo' => $datos['metodo'],
+                'firmada_at' => now(),
+                'firma_rut' => $salida->recibido_por_rut,
+                'firma_ip' => $request->ip(),
+                'firma_navegador' => Str::limit((string) $request->userAgent(), 250, ''),
+                'firma_qr_expira_at' => null, // un solo uso
+                'updated_at' => now(),
+            ]);
+
+        if ($actualizadas === 0) {
+            Storage::disk(self::DISCO)->delete($ruta);
+
+            return response()->view('firma.salida', ['salida' => $salida->fresh(), 'estado' => 'error',
+                'problema' => 'El acta cambió mientras la firmaba (fue anulada, ya se firmó o se generó otro código). Consulte en la bodega.'], 410);
+        }
+
+        // Se vuelve a la misma dirección (así recargar la página no reenvía la firma)
+        return redirect()->to($request->fullUrl())->with('firma_ok', $salida->id);
+    }
+
+    /** Devuelve el motivo por el que el enlace no sirve, o null si se puede firmar. */
+    private function problema(Request $request, Salida $salida): ?string
+    {
+        // Firma calculada sobre la ruta sin dominio (ver Salida::urlFirma)
+        if (! URL::hasCorrectSignature($request, absolute: false)) {
+            return 'El enlace no es válido. Escanee nuevamente el código QR del acta.';
+        }
+
+        return match (true) {
+            $salida->estaAnulada() => "El acta {$salida->folio} fue anulada. No es necesario firmarla.",
+            $salida->estado === 'firmada' => "El acta {$salida->folio} ya está firmada.",
+            ! $salida->admiteFirmaQr() => "El acta {$salida->folio} no se puede firmar con código QR. Consulte en la bodega.",
+            ! URL::signatureHasNotExpired($request) => 'Este código QR venció. Pida en la bodega que generen uno nuevo.',
+            (int) $request->query('expires') !== $salida->firma_qr_expira_at?->timestamp => 'Este código QR fue reemplazado por uno nuevo. Escanee el código más reciente.',
+            default => null,
+        };
+    }
+}

@@ -226,7 +226,7 @@
                                             <template x-for="msg in (errores[`items.${i}.producto_id`] || [])"><p class="mt-1 text-xs text-red-600" x-text="msg"></p></template>
                                         </td>
                                         <td class="px-2 py-2">
-                                            <input type="number" min="1" step="1" :max="info(item)?.max" :name="`items[${i}][cantidad]`" x-model="item.cantidad" required
+                                            <input type="number" autocomplete="off" min="1" step="1" :max="info(item)?.max" :name="`items[${i}][cantidad]`" x-model="item.cantidad" required
                                                    :class="excede(item) ? 'border-red-400' : 'border-gray-300'"
                                                    class="block w-full rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                                             <p class="mt-1 text-xs text-gray-500" x-text="info(item)?.unidad ?? ''"></p>
@@ -264,7 +264,9 @@
 
                 <div class="flex flex-wrap items-center justify-end gap-3">
                     <a href="{{ $solicitud ? route('solicitudes.show', $solicitud) : route('salidas.index') }}" class="inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition ease-in-out duration-150 focus:outline-none focus:ring-4 disabled:opacity-50 border border-gray-200 bg-white text-gray-700 shadow-xs hover:bg-gray-50 hover:border-gray-300 focus:ring-indigo-100">Cancelar</a>
-                    <x-primary-button onclick="return confirm('¿Confirmar la salida? Se generará el acta de entrega y se descontará el stock. Un acta emitida no se puede editar.')">
+                    <x-primary-button data-confirmar="¿Confirmar la salida?"
+                                      data-confirmar-detalle="Se generará el acta de entrega y se descontará el stock. Un acta emitida no se puede editar."
+                                      data-confirmar-boton="Sí, registrar">
                         Registrar salida y generar acta
                     </x-primary-button>
                 </div>

@@ -6,6 +6,7 @@ use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\EntradaController;
+use App\Http\Controllers\FirmaActaController;
 use App\Http\Controllers\KardexController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProfileController;
@@ -32,6 +33,13 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    // Firma de quien emite las actas (bodega): se guarda en el Perfil y se copia en cada acta nueva
+    Route::middleware('can:operar')->group(function () {
+        Route::post('/profile/firma', [ProfileController::class, 'guardarFirma'])->name('profile.firma.store');
+        Route::get('/profile/firma', [ProfileController::class, 'verFirma'])->name('profile.firma');
+        Route::delete('/profile/firma', [ProfileController::class, 'borrarFirma'])->name('profile.firma.destroy');
+    });
 
     // ---------- Administración de usuarios (solo administradores)
     Route::middleware('can:administrar')->group(function () {
@@ -66,6 +74,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('salidas', SalidaController::class)->only(['create', 'store']);
         Route::post('salidas/{salida}/firmada', [SalidaController::class, 'subirFirmada'])->name('salidas.firmada.store');
         Route::post('salidas/{salida}/anular', [SalidaController::class, 'anular'])->name('salidas.anular');
+        Route::post('salidas/{salida}/firma-qr', [SalidaController::class, 'renovarQr'])->name('salidas.firma-qr');
 
         // Revisión de solicitudes
         Route::post('solicitudes/{solicitud}/aprobar', [SolicitudController::class, 'aprobar'])->name('solicitudes.aprobar');
@@ -92,6 +101,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('salidas', SalidaController::class)->only(['index', 'show'])->parameters(['salidas' => 'salida']);
         Route::get('salidas/{salida}/acta', [SalidaController::class, 'acta'])->name('salidas.acta');
         Route::get('salidas/{salida}/firmada', [SalidaController::class, 'verFirmada'])->name('salidas.firmada');
+        Route::get('salidas/{salida}/estado', [SalidaController::class, 'estado'])->name('salidas.estado');
 
         // Alertas de stock mínimo / reposición
         Route::get('alertas', AlertaStockController::class)->name('alertas.stock');
@@ -102,5 +112,13 @@ Route::middleware('auth')->group(function () {
         Route::get('kardex/departamentos', [KardexController::class, 'departamentos'])->name('kardex.departamentos');
     });
 });
+
+/*
+| Firma del acta de entrega desde el celular (QR), SIN iniciar sesión.
+| El enlace va firmado y con vencimiento; el controlador revisa la firma, el estado del acta y el RUT.
+| Máximo 10 envíos por minuto (evita probar RUT al azar).
+*/
+Route::get('firmar/acta-entrega/{salida}', [FirmaActaController::class, 'show'])->name('firma.salida');
+Route::post('firmar/acta-entrega/{salida}', [FirmaActaController::class, 'store'])->middleware('throttle:10,1')->name('firma.salida.store');
 
 require __DIR__.'/auth.php';

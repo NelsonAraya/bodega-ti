@@ -101,7 +101,19 @@
     <div class="seccion">Observaciones</div>
     <div class="obs">{{ $salida->observaciones ?: 'Sin observaciones.' }}</div>
 
-    <table class="firmas">
+    @php
+        // Firma con el dedo desde el celular (si la hay) y QR para firmar (si está pendiente y vigente)
+        $firma = $salida->firmaImagenDataUri();
+        $firmaBodega = $salida->firmaBodegaDataUri();
+        $qr = $salida->qrVigente() ? \App\Support\Qr::dataUri($salida->urlFirma(), 240) : null;
+    @endphp
+    <table class="firmas{{ $firma || $firmaBodega ? ' con-firma' : '' }}">
+        @if ($firma || $firmaBodega)
+            <tr>
+                <td class="firma-img">@if ($firmaBodega)<img src="{{ $firmaBodega }}">@endif</td>
+                <td class="firma-img">@if ($firma)<img src="{{ $firma }}">@endif</td>
+            </tr>
+        @endif
         <tr>
             <td>
                 <div class="linea">
@@ -117,10 +129,26 @@
                     {{ $salida->recibido_por_nombre }}<br>
                     RUT: {{ Rut::formatear($salida->recibido_por_rut) ?: '______________' }}<br>
                     {{ $salida->recibido_por_cargo ? $salida->recibido_por_cargo.' · ' : '' }}{{ $salida->departamento->nombre }}
+                    @if ($salida->firma_metodo === 'pantalla')
+                        <div class="firma-electronica">Firmado electrónicamente desde celular el {{ $salida->firmada_at?->format('d-m-Y H:i') }} hrs., con verificación de RUT.</div>
+                    @endif
                 </div>
             </td>
         </tr>
     </table>
+
+    @if ($qr)
+        <table class="qr-firma">
+            <tr>
+                <td style="width: 78px;"><img src="{{ $qr }}"></td>
+                <td>
+                    <strong>¿Prefiere firmar desde su celular?</strong><br>
+                    Escanee este código con la cámara, ingrese su RUT y firme con el dedo o envíe una foto de esta acta firmada.<br>
+                    Válido hasta el {{ $salida->firma_qr_expira_at->format('d-m-Y H:i') }} hrs. · Sirve una sola vez.
+                </td>
+            </tr>
+        </table>
+    @endif
     </div>
 </body>
 </html>

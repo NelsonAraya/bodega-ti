@@ -159,7 +159,7 @@ class KardexController extends Controller
                 'departamento' => null,
                 'filas' => $filas,
                 'selectorDepartamentos' => $selectorDepartamentos,
-                'selectorProductos' => Producto::orderBy('nombre')->get(),
+                'selectorProductos' => Producto::with('categoria')->orderBy('nombre')->get(),
             ]);
         }
 
@@ -191,7 +191,7 @@ class KardexController extends Controller
             'porProducto' => $porProducto,
             'movimientos' => $movimientos,
             'selectorDepartamentos' => $selectorDepartamentos,
-            'selectorProductos' => Producto::orderBy('nombre')->get(),
+            'selectorProductos' => Producto::with('categoria')->orderBy('nombre')->get(),
         ]);
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TieneFirmaBodega;
 use App\Support\Rut;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  */
 class Entrada extends Model
 {
+    use TieneFirmaBodega;
+
     public const PREFIJO = 'AR';
 
     public const ESTADOS = [

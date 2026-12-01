@@ -15,6 +15,9 @@ return [
     'logo' => env('BODEGA_LOGO', 'img/logos/logo.png'),
     'logo_secundario' => env('BODEGA_LOGO_SECUNDARIO', 'img/logos/logo-secundario.png'),
 
+    // Horas que dura el código QR para firmar el acta de entrega desde el celular
+    'firma_qr_horas' => (int) env('BODEGA_FIRMA_QR_HORAS', 48),
+
     'tipos_documento_entrada' => [
         'Factura',
         'Guía de despacho',

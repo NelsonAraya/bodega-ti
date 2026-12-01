@@ -133,7 +133,7 @@
                                         {{ $n($stock) }}
                                     </td>
                                     <td class="px-4 py-2 text-right">
-                                        <input type="number" name="aprobadas[{{ $detalle->id }}]" min="0" max="{{ $detalle->cantidad_solicitada }}" step="1" required
+                                        <input type="number" autocomplete="off" name="aprobadas[{{ $detalle->id }}]" min="0" max="{{ $detalle->cantidad_solicitada }}" step="1" required
                                                value="{{ old('aprobadas.'.$detalle->id, $detalle->cantidad_solicitada) }}"
                                                class="w-24 rounded-md border-gray-300 text-right shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                                         <x-input-error :messages="$errors->get('aprobadas.'.$detalle->id)" class="mt-1" />
@@ -190,7 +190,7 @@
                     <x-textarea-input name="motivo_rechazo" class="block w-full" rows="2" placeholder="Motivo del rechazo">{{ old('motivo_rechazo') }}</x-textarea-input>
                     <x-input-error :messages="$errors->get('motivo_rechazo')" class="mt-2" />
                     <div class="mt-4 flex justify-end">
-                        <x-danger-button onclick="return confirm('¿Rechazar la solicitud {{ $solicitud->folio }}?')">Rechazar solicitud</x-danger-button>
+                        <x-danger-button data-confirmar="¿Rechazar la solicitud {{ $solicitud->folio }}?" data-confirmar-boton="Sí, rechazar" data-confirmar-tipo="peligro">Rechazar solicitud</x-danger-button>
                     </div>
                 </form>
             @endif
@@ -247,7 +247,7 @@
                     <p class="mb-3 text-gray-600">Si lo que falta ({{ $n($solicitud->total_saldo) }} unidades) ya no se va a entregar. El solicitante verá el motivo.</p>
                     <div class="flex flex-wrap items-start gap-3">
                         <x-text-input name="motivo_cierre" class="min-w-0 flex-1" :value="old('motivo_cierre')" placeholder="Ej: producto descontinuado, ya no lo necesitan..." />
-                        <x-danger-button onclick="return confirm('¿Cerrar el saldo de la solicitud {{ $solicitud->folio }}? Lo que falta ya no se entregará.')">Cerrar saldo</x-danger-button>
+                        <x-danger-button data-confirmar="¿Cerrar el saldo de la solicitud {{ $solicitud->folio }}?" data-confirmar-detalle="Lo que falta ya no se entregará." data-confirmar-boton="Sí, cerrar saldo" data-confirmar-tipo="peligro">Cerrar saldo</x-danger-button>
                     </div>
                     <x-input-error :messages="$errors->get('motivo_cierre')" class="mt-2" />
                 </form>
@@ -258,7 +258,7 @@
                       class="flex flex-wrap items-center justify-between gap-3 bg-white p-6 text-sm shadow-sm sm:rounded-lg">
                     @csrf
                     <p class="text-gray-600">¿Ya no la necesita? Puede cancelarla mientras la bodega no la haya revisado.</p>
-                    <x-danger-button onclick="return confirm('¿Cancelar la solicitud {{ $solicitud->folio }}?')">Cancelar solicitud</x-danger-button>
+                    <x-danger-button data-confirmar="¿Cancelar la solicitud {{ $solicitud->folio }}?" data-confirmar-boton="Sí, cancelarla" data-confirmar-tipo="peligro">Cancelar solicitud</x-danger-button>
                 </form>
             @endcan
 

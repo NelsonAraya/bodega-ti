@@ -13,21 +13,25 @@
             <form method="GET" class="flex flex-wrap items-end gap-2">
                 <div>
                     <x-input-label value="Centro de costo" class="text-xs" />
-                    <x-select-input name="departamento_id" class="w-full sm:w-72" onchange="this.form.submit()">
-                        <option value="">— Todos los centros de costo —</option>
-                        @foreach ($selectorDepartamentos as $d)
-                            <option value="{{ $d->id }}" @selected($departamento?->id === $d->id)>{{ $d->nombre }}{{ $d->activo ? '' : ' (inactivo)' }}</option>
-                        @endforeach
-                    </x-select-input>
+                    <x-buscador-select name="departamento_id" class="w-full sm:w-80" :valor="$departamento?->id"
+                                       @elegido="$el.closest('form').submit()"
+                                       buscar-placeholder="Buscar por nombre, sigla o departamento..."
+                                       :opciones="collect([['id' => '', 'texto' => '— Todos los centros de costo —']])->concat($selectorDepartamentos->map(fn ($d) => [
+                                           'id' => $d->id,
+                                           'texto' => $d->nombre.($d->activo ? '' : ' (inactivo)'),
+                                           'detalle' => collect([$d->sigla, $d->area?->nombre])->filter()->join(' · '),
+                                       ]))->values()" />
                 </div>
                 <div>
                     <x-input-label value="Producto" class="text-xs" />
-                    <x-select-input name="producto_id" class="w-full sm:w-64">
-                        <option value="">Todos</option>
-                        @foreach ($selectorProductos as $p)
-                            <option value="{{ $p->id }}" @selected(request('producto_id') == $p->id)>{{ $p->nombre }}</option>
-                        @endforeach
-                    </x-select-input>
+                    <x-buscador-select name="producto_id" class="w-full sm:w-72" :valor="request('producto_id')"
+                                       buscar-placeholder="Nombre, código o categoría..."
+                                       :opciones="collect([['id' => '', 'texto' => 'Todos']])->concat($selectorProductos->map(fn ($p) => [
+                                           'id' => $p->id,
+                                           'texto' => $p->nombre.($p->activo ? '' : ' (inactivo)'),
+                                           'detalle' => collect([$p->codigo, $p->categoria?->nombre])->filter()->join(' · '),
+                                           'claves' => $p->codigo,
+                                       ]))->values()" />
                 </div>
                 <div>
                     <x-input-label value="Solicitud" class="text-xs" />

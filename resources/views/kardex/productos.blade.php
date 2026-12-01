@@ -13,16 +13,15 @@
             <form method="GET" class="flex flex-wrap items-end gap-2">
                 <div>
                     <x-input-label value="Producto" class="text-xs" />
-                    <x-select-input name="producto_id" class="w-full sm:w-80" onchange="this.form.submit()">
-                        <option value="">— Todos los productos —</option>
-                        @foreach ($selectorProductos->groupBy(fn ($p) => $p->categoria?->nombre ?? 'Sin categoría') as $categoria => $lista)
-                            <optgroup label="{{ $categoria }}">
-                                @foreach ($lista as $p)
-                                    <option value="{{ $p->id }}" @selected($producto?->id === $p->id)>{{ $p->codigo }} · {{ $p->nombre }}{{ $p->activo ? '' : ' (inactivo)' }}</option>
-                                @endforeach
-                            </optgroup>
-                        @endforeach
-                    </x-select-input>
+                    <x-buscador-select name="producto_id" class="w-full sm:w-80" :valor="$producto?->id"
+                                       @elegido="$el.closest('form').submit()"
+                                       buscar-placeholder="Nombre, código o categoría..."
+                                       :opciones="collect([['id' => '', 'texto' => '— Todos los productos —']])->concat($selectorProductos->map(fn ($p) => [
+                                           'id' => $p->id,
+                                           'texto' => $p->nombre.($p->activo ? '' : ' (inactivo)'),
+                                           'detalle' => collect([$p->codigo, $p->categoria?->nombre ?? 'Sin categoría'])->filter()->join(' · '),
+                                           'claves' => $p->codigo,
+                                       ]))->values()" />
                 </div>
 
                 @if ($producto)

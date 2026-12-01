@@ -32,6 +32,15 @@
     table.firmas { width: 100%; margin-top: 120px; page-break-inside: avoid; }
     table.firmas td { width: 50%; text-align: center; vertical-align: top; padding: 0 20px; }
     .linea { border-top: 1px solid #111; padding-top: 4px; font-size: 9.5px; }
+    /* Firma con el dedo desde el celular (acta de entrega): la imagen ocupa el espacio sobre la línea */
+    table.firmas.con-firma { margin-top: 40px; }
+    table.firmas td.firma-img { height: 80px; vertical-align: bottom; padding-bottom: 2px; }
+    table.firmas td.firma-img img { height: 76px; max-width: 220px; }
+    .firma-electronica { font-size: 7.5px; color: #4b5563; margin-top: 3px; }
+    /* QR para firmar desde el celular */
+    table.qr-firma { width: 100%; margin-top: 18px; border: 1px dashed #9ca3af; font-size: 8.5px; color: #374151; }
+    table.qr-firma td { padding: 4px 6px; vertical-align: middle; }
+    table.qr-firma img { width: 70px; height: 70px; }
     .rol { font-weight: bold; text-transform: uppercase; font-size: 9px; margin-bottom: 2px; }
     .pie { position: fixed; bottom: -1.2cm; left: 0; right: 0; font-size: 8px; color: #6b7280; text-align: center; }
     .anulada { position: fixed; top: 35%; left: 10%; font-size: 90px; color: rgba(220, 38, 38, 0.18); transform: rotate(-30deg); font-weight: bold; }

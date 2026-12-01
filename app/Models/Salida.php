@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TieneFirmaBodega;
 use App\Support\Rut;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  */
 class Salida extends Model
 {
+    use TieneFirmaBodega;
+
     public const PREFIJO = 'AE';
 
     public const ESTADOS = Entrada::ESTADOS;
@@ -30,6 +35,13 @@ class Salida extends Model
     protected $casts = [
         'fecha' => 'datetime',
         'anulada_at' => 'datetime',
+        'firma_qr_expira_at' => 'datetime',
+        'firmada_at' => 'datetime',
+    ];
+
+    public const METODOS_FIRMA = [
+        'pantalla' => 'Firma con el dedo en el celular',
+        'foto' => 'Foto del acta firmada en papel',
     ];
 
     protected function recibidoPorRut(): Attribute
@@ -79,6 +91,53 @@ class Salida extends Model
     public function esDeMesAnterior(): bool
     {
         return $this->fecha->lt(now()->startOfMonth());
+    }
+
+    /**
+     * Firma con QR (2026-12-01): solo actas pendientes de firma cuyo receptor tiene RUT
+     * (el RUT es lo que se le pide a quien firma para confirmar que es la persona que recibe).
+     */
+    public function admiteFirmaQr(): bool
+    {
+        return $this->estado === 'pendiente_firma' && filled($this->recibido_por_rut);
+    }
+
+    public function qrVigente(): bool
+    {
+        return $this->admiteFirmaQr() && (bool) $this->firma_qr_expira_at?->isFuture();
+    }
+
+    /** Genera un QR nuevo (el anterior deja de servir). */
+    public function renovarQr(): void
+    {
+        if (! $this->admiteFirmaQr()) {
+            return;
+        }
+
+        $this->forceFill(['firma_qr_expira_at' => now()->addHours(config('bodega.firma_qr_horas'))->startOfSecond()])->save();
+    }
+
+    /**
+     * Enlace firmado que va en el QR. La firma se calcula sobre la ruta (sin dominio) para que funcione
+     * igual detrás de un proxy HTTPS; el dominio es el mismo con que la bodega abrió el sistema.
+     */
+    public function urlFirma(): ?string
+    {
+        if (! $this->firma_qr_expira_at) {
+            return null;
+        }
+
+        return url(URL::temporarySignedRoute('firma.salida', $this->firma_qr_expira_at, ['salida' => $this->id], absolute: false));
+    }
+
+    /** Imagen de la firma hecha con el dedo, lista para <img src> (pantalla y PDF). */
+    public function firmaImagenDataUri(): ?string
+    {
+        $disco = Storage::disk('local');
+
+        return $this->firma_imagen && $disco->exists($this->firma_imagen)
+            ? 'data:image/png;base64,'.base64_encode($disco->get($this->firma_imagen))
+            : null;
     }
 
     public function movimientos(): MorphMany

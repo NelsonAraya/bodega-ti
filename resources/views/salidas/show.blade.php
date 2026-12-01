@@ -89,6 +89,8 @@
                 </div>
             @endif
 
+            @include('salidas._firma-qr')
+
             @include('actas._gestion', ['acta' => $salida, 'rutas' => 'salidas', 'efectoAnulacion' => 'Lo entregado volverá al stock de bodega.'
                 .($salida->solicitud ? " Las unidades volverán a quedar por entregar en la solicitud {$salida->solicitud->folio}." : '')])
 
