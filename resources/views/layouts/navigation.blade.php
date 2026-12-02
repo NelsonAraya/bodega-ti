@@ -51,7 +51,7 @@
                     @endcan
 
                     @can('administrar')
-                    @php($enMantenedores = request()->routeIs('productos.*', 'categorias.*', 'areas.*', 'departamentos.*', 'receptores.*', 'proveedores.*', 'usuarios.*'))
+                    @php($enMantenedores = request()->routeIs('productos.*', 'categorias.*', 'tipos-categoria.*', 'areas.*', 'departamentos.*', 'receptores.*', 'proveedores.*', 'usuarios.*'))
                     <div class="flex items-center">
                         <x-dropdown align="left" width="48">
                             <x-slot name="trigger">
@@ -65,6 +65,7 @@
                             <x-slot name="content">
                                 <x-dropdown-link :href="route('productos.index')">Productos</x-dropdown-link>
                                 <x-dropdown-link :href="route('categorias.index')">Categorías</x-dropdown-link>
+                                <x-dropdown-link :href="route('tipos-categoria.index')">Tipos de categoría</x-dropdown-link>
                                 <x-dropdown-link :href="route('areas.index')">Departamentos</x-dropdown-link>
                                 <x-dropdown-link :href="route('departamentos.index')">Centros de costo</x-dropdown-link>
                                 <x-dropdown-link :href="route('receptores.index')">Receptores</x-dropdown-link>
@@ -177,6 +178,7 @@
                 <div x-show="abierto" x-cloak class="mt-1 space-y-1 border-s-2 border-gray-100 ps-3 ms-3">
                     <x-responsive-nav-link :href="route('productos.index')" :active="request()->routeIs('productos.*')">Productos</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('categorias.index')" :active="request()->routeIs('categorias.*')">Categorías</x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('tipos-categoria.index')" :active="request()->routeIs('tipos-categoria.*')">Tipos de categoría</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('areas.index')" :active="request()->routeIs('areas.*')">Departamentos</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('departamentos.index')" :active="request()->routeIs('departamentos.*')">Centros de costo</x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('receptores.index')" :active="request()->routeIs('receptores.*')">Receptores</x-responsive-nav-link>

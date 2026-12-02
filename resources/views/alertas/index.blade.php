@@ -7,15 +7,7 @@
     <div class="py-8">
         <div class="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
             <form method="GET" class="flex flex-wrap items-end gap-2">
-                <div>
-                    <x-input-label value="Categoría" class="text-xs" />
-                    <x-select-input name="categoria_id">
-                        <option value="">Todas</option>
-                        @foreach ($categorias as $categoria)
-                            <option value="{{ $categoria->id }}" @selected(request('categoria_id') == $categoria->id)>{{ $categoria->nombre }}</option>
-                        @endforeach
-                    </x-select-input>
-                </div>
+                @include('reportes._filtro-tipo', ['tipoActual' => $tipo])
                 <label class="inline-flex items-center gap-2 py-2 text-sm text-gray-700">
                     <input type="checkbox" name="agotados" value="1" @checked(request('agotados')) class="rounded border-gray-300 text-indigo-600">
                     Solo agotados
@@ -26,7 +18,7 @@
 
             @if ($productos->isEmpty())
                 <div class="rounded-lg border border-green-200 bg-green-50 p-6 text-sm text-green-800">
-                    @if (request()->hasAny(['categoria_id', 'agotados']))
+                    @if (request()->hasAny(['tipo', 'categoria_id', 'agotados']))
                         No hay productos en alerta con los filtros aplicados.
                     @else
                         Todo el stock está sobre el mínimo. No hay productos que reponer.

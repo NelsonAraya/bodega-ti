@@ -60,7 +60,7 @@ class RolesPermisosTest extends TestCase
         return [
             route('reportes.consumo'), route('reportes.proyeccion'), route('reportes.mensual'),
             route('reportes.mensual', ['formato' => 'pdf']), route('reportes.consumo', ['formato' => 'excel']),
-            route('productos.index'), route('productos.create'), route('categorias.index'), route('areas.index'),
+            route('productos.index'), route('productos.create'), route('categorias.index'), route('tipos-categoria.index'), route('areas.index'),
             route('departamentos.index'), route('receptores.index'), route('proveedores.index'), route('proveedores.create'),
             route('usuarios.index'),
         ];

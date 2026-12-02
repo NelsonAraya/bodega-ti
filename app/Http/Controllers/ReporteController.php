@@ -8,6 +8,7 @@ use App\Models\Categoria;
 use App\Models\Departamento;
 use App\Models\Producto;
 use App\Models\Salida;
+use App\Models\TipoCategoria;
 use App\Services\InformeMensual;
 use App\Services\ReporteConsumo;
 use App\Support\ExcelExport;
@@ -46,6 +47,7 @@ class ReporteController extends Controller
             'periodo' => ['nullable', 'in:'.implode(',', array_keys(self::PERIODOS))],
             'desde' => ['nullable', 'required_if:periodo,personalizado', 'date'],
             'hasta' => array_filter(['nullable', 'required_if:periodo,personalizado', 'date', $request->filled('desde') ? 'after_or_equal:desde' : null]),
+            'tipo' => ['nullable', $this->reglaTipo()],
             'categoria_id' => ['nullable', 'integer', 'exists:categorias,id'],
             'producto_id' => ['nullable', 'integer', 'exists:productos,id'],
             'departamento_id' => ['nullable', 'integer', 'exists:departamentos,id'],
@@ -56,9 +58,12 @@ class ReporteController extends Controller
         [$desde, $hasta] = $this->rango($periodo, $datos['desde'] ?? null, $datos['hasta'] ?? null);
         $metrica = $datos['metrica'] ?? 'unidades';
 
+        $tipo = $datos['tipo'] ?? 'insumo';
+
         $filtros = [
             'desde' => $desde->toDateString(),
             'hasta' => $hasta->toDateString(),
+            'tipo' => $this->tipoFiltro($tipo, $datos),
             'categoria_id' => $datos['categoria_id'] ?? null,
             'producto_id' => $datos['producto_id'] ?? null,
             'departamento_id' => $datos['departamento_id'] ?? null,
@@ -67,6 +72,7 @@ class ReporteController extends Controller
         if ($this->pideExcel($request)) {
             $info = [ExcelExport::periodo($filtros['desde'], $filtros['hasta']).' ('.self::PERIODOS[$periodo].')'];
             foreach ([
+                'Tipo' => TipoCategoria::textoFiltro($filtros['tipo']),
                 'Categoría' => Categoria::find($filtros['categoria_id'])?->nombre,
                 'Producto' => Producto::find($filtros['producto_id'])?->nombre,
                 'Centro de costo' => Departamento::find($filtros['departamento_id'])?->nombre,
@@ -87,6 +93,7 @@ class ReporteController extends Controller
 
         return view('reportes.consumo', [
             'periodo' => $periodo,
+            'tipo' => $tipo,
             'desde' => $desde,
             'hasta' => $hasta,
             'metrica' => $metrica,
@@ -95,6 +102,7 @@ class ReporteController extends Controller
             'productos' => $reporte->porProducto($filtros, $metrica, 15),
             'meses' => $reporte->porMes($filtros, $desde, $hasta),
             'categorias' => Categoria::orderBy('nombre')->get(),
+            'tiposCategoria' => $this->tiposCategoria(),
             'listaProductos' => Producto::orderBy('nombre')->get(['id', 'nombre']),
             'listaDepartamentos' => Departamento::orderBy('nombre')->get(['id', 'nombre']),
         ]);
@@ -103,23 +111,30 @@ class ReporteController extends Controller
     public function proyeccion(Request $request, ReporteConsumo $reporte)
     {
         $datos = $request->validate([
+            'tipo' => ['nullable', $this->reglaTipo()],
             'categoria_id' => ['nullable', 'integer', 'exists:categorias,id'],
         ]);
 
-        $filas = $reporte->proyeccion(self::DIAS_PROYECCION, $datos['categoria_id'] ?? null);
+        $tipo = $datos['tipo'] ?? 'insumo';
+        $tipoFiltro = $this->tipoFiltro($tipo, $datos);
+        $filas = $reporte->proyeccion(self::DIAS_PROYECCION, $datos['categoria_id'] ?? null, $tipoFiltro);
 
         if ($this->pideExcel($request)) {
             $categoria = Categoria::find($datos['categoria_id'] ?? null);
 
             return ReportesExport::proyeccion($filas, self::DIAS_PROYECCION,
-                ['Fecha de cálculo: '.now()->format('d-m-Y').($categoria ? " · Categoría: {$categoria->nombre}" : '')],
+                ['Fecha de cálculo: '.now()->format('d-m-Y')
+                    .($tipoFiltro ? ' · Tipo: '.TipoCategoria::textoFiltro($tipoFiltro) : '')
+                    .($categoria ? " · Categoría: {$categoria->nombre}" : '')],
                 self::ESTADOS_PROYECCION);
         }
 
         return view('reportes.proyeccion', [
             'filas' => $filas,
             'dias' => self::DIAS_PROYECCION,
+            'tipo' => $tipo,
             'categorias' => Categoria::orderBy('nombre')->get(),
+            'tiposCategoria' => $this->tiposCategoria(),
         ]);
     }
 
@@ -153,6 +168,30 @@ class ReporteController extends Controller
             'informe' => $resultado,
             'meses' => $this->mesesDisponibles(),
         ]);
+    }
+
+    /**
+     * Tipo a filtrar ('insumo' | 'otros' | id de tipo | null = todos). Si se eligió una categoría, manda la categoría
+     * (así elegir «Notebooks» no queda vacío por estar el tipo en «Insumos»).
+     */
+    private function tipoFiltro(string $tipo, array $datos): ?string
+    {
+        return $tipo === 'todos' || ! empty($datos['categoria_id']) ? null : $tipo;
+    }
+
+    /** Valida el filtro de tipo: 'insumo' | 'otros' | 'todos' | id de un tipo de categoría. */
+    private function reglaTipo(): \Closure
+    {
+        return function (string $atributo, mixed $valor, \Closure $falla) {
+            if (! TipoCategoria::filtroValido($valor)) {
+                $falla('El tipo seleccionado no es válido.');
+            }
+        };
+    }
+
+    private function tiposCategoria()
+    {
+        return TipoCategoria::orderByDesc('cuenta_como_insumo')->orderBy('nombre')->get();
     }
 
     /** Meses desde la primera entrega registrada hasta el actual, el más reciente primero. */

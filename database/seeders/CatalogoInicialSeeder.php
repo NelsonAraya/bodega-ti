@@ -6,6 +6,7 @@ use App\Models\Categoria;
 use App\Models\Area;
 use App\Models\Departamento;
 use App\Models\Producto;
+use App\Models\TipoCategoria;
 use Illuminate\Database\Seeder;
 
 /**
@@ -21,8 +22,10 @@ class CatalogoInicialSeeder extends Seeder
             'Tóner' => 'Tóner para impresoras láser',
         ];
 
+        // El tipo «Insumos» lo crea la migración de tipos de categoría
+        $insumos = TipoCategoria::firstOrCreate(['nombre' => 'Insumos'], ['cuenta_como_insumo' => true]);
         foreach ($categorias as $nombre => $descripcion) {
-            Categoria::firstOrCreate(['nombre' => $nombre], ['descripcion' => $descripcion]);
+            Categoria::firstOrCreate(['nombre' => $nombre], ['descripcion' => $descripcion, 'tipo_categoria_id' => $insumos->id]);
         }
 
         $papel = Categoria::where('nombre', 'Papel')->first();

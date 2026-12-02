@@ -17,13 +17,13 @@
 
             {{-- Indicadores del mes --}}
             <div>
-                <h3 class="mb-2 text-sm font-medium text-gray-500">{{ ucfirst(now()->translatedFormat('F Y')) }}</h3>
+                <h3 class="mb-2 text-sm font-medium text-gray-500">{{ ucfirst(now()->translatedFormat('F Y')) }} · insumos</h3>
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <x-stat-tile etiqueta="Actas de entrega" :valor="$n($mes->actas)" :href="route('salidas.index')"
                                  :nota="'Mes anterior: '.$n($mesAnterior->actas)" />
-                    <x-stat-tile etiqueta="Unidades entregadas" :valor="$n($mes->unidades)" :href="Gate::allows('administrar') ? route('reportes.consumo', ['periodo' => 'mes_actual']) : null"
+                    <x-stat-tile etiqueta="Insumos entregados" :valor="$n($mes->unidades)" :href="Gate::allows('administrar') ? route('reportes.consumo', ['periodo' => 'mes_actual']) : null"
                                  :nota="$variacion($mes->unidades, $mesAnterior->unidades) ?? 'Mes anterior: '.$n($mesAnterior->unidades)" />
-                    <x-stat-tile etiqueta="Valor estimado entregado" :valor="$pesos($mes->valor)" :href="Gate::allows('administrar') ? route('reportes.consumo', ['periodo' => 'mes_actual', 'metrica' => 'valor']) : null"
+                    <x-stat-tile etiqueta="Valor estimado de insumos" :valor="$pesos($mes->valor)" :href="Gate::allows('administrar') ? route('reportes.consumo', ['periodo' => 'mes_actual', 'metrica' => 'valor']) : null"
                                  :nota="'Mes anterior: '.$pesos($mesAnterior->valor)" />
                     <x-stat-tile etiqueta="Productos en alerta" :valor="$n($totalAlertas)" :href="route('alertas.stock')"
                                  :nota="$totalAgotados ? $n($totalAgotados).' agotado(s)' : 'ninguno agotado'"
@@ -36,8 +36,8 @@
                 <section class="rounded-lg bg-white shadow-sm">
                     <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4">
                         <div>
-                            <h3 class="font-semibold text-gray-800">Unidades entregadas por mes</h3>
-                            <p class="text-xs text-gray-500">Últimos 6 meses</p>
+                            <h3 class="font-semibold text-gray-800">Insumos entregados por mes</h3>
+                            <p class="text-xs text-gray-500">Últimos 6 meses · unidades (sin equipos)</p>
                         </div>
                         @can('administrar')
                             <a href="{{ route('reportes.consumo') }}" class="text-sm text-indigo-600 hover:text-indigo-900">Ver reportes &rarr;</a>
@@ -53,7 +53,7 @@
                     <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4">
                         <div>
                             <h3 class="font-semibold text-gray-800">Centros de costo con más consumo</h3>
-                            <p class="text-xs text-gray-500">Top 5 · últimos 12 meses · unidades</p>
+                            <p class="text-xs text-gray-500">Top 5 · últimos 12 meses · unidades de insumos</p>
                         </div>
                         @can('administrar')
                             <a href="{{ route('reportes.consumo') }}" class="text-sm text-indigo-600 hover:text-indigo-900">Ranking completo &rarr;</a>

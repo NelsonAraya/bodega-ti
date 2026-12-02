@@ -15,6 +15,7 @@ use App\Http\Controllers\ReceptorController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\SalidaController;
 use App\Http\Controllers\SolicitudController;
+use App\Http\Controllers\TipoCategoriaController;
 use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
@@ -47,6 +48,7 @@ Route::middleware('auth')->group(function () {
 
         // Mantenedores
         $mantenedores = [
+            'tipos-categoria' => [TipoCategoriaController::class, 'tipo'],
             'categorias' => [CategoriaController::class, 'categoria'],
             'productos' => [ProductoController::class, 'producto'],
             'areas' => [AreaController::class, 'area'],

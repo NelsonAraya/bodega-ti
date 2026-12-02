@@ -60,7 +60,18 @@ class ProductoController extends Controller
 
     public function update(Request $request, Producto $producto)
     {
-        $producto->update($this->validar($request, $producto));
+        $datos = $this->validar($request, $producto);
+
+        // Pasar un producto con movimientos a una categoría de otro tipo cambiaría informes ya emitidos
+        $nueva = Categoria::find($datos['categoria_id']);
+        if ((int) $nueva->tipo_categoria_id !== (int) $producto->categoria?->tipo_categoria_id && $producto->movimientos()->exists()) {
+            return back()->withInput()->withErrors([
+                'categoria_id' => 'El producto tiene movimientos: solo puede pasar a otra categoría del tipo «'
+                    .($producto->categoria?->tipoCategoria?->nombre ?? 'sin tipo').'».',
+            ]);
+        }
+
+        $producto->update($datos);
 
         return redirect()->route('productos.index')->with('success', 'Producto actualizado correctamente.');
     }

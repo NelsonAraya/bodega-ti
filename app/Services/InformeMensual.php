@@ -24,6 +24,10 @@ use Illuminate\Support\Collection;
  *    AL CIERRE del mes (se reconstruye con las fechas de revisión, cancelación, cierre de saldo y las actas
  *    de entrega vigentes a esa fecha), así lo que ocurra después no cambia el informe.
  * (El valor se calcula pero el informe no lo muestra, a pedido de la jefatura.)
+ *
+ * Insumos y equipos van separados según el tipo de la categoría del producto («cuenta como insumo»): las secciones
+ * de consumo y stock consideran solo INSUMOS; lo demás (computadores, celulares…) se informa aparte en `equipos`,
+ * agrupado por tipo. Un acta que entregó ambos aparece en las dos partes, cada una con sus líneas.
  */
 class InformeMensual
 {
@@ -32,37 +36,26 @@ class InformeMensual
         $inicio = $mes->copy()->startOfMonth();
         $fin = $mes->copy()->endOfMonth();
 
-        $salidas = $this->entregasDelMes($inicio, $fin);
+        $entregas = $this->entregasDelMes($inicio, $fin);
+        $salidas = $this->soloTipo($entregas, 'insumo');
+        $salidasEquipos = $this->soloTipo($entregas, 'equipo');
         $anteriorInicio = $inicio->copy()->subMonthNoOverflow()->startOfMonth();
-        $anterior = $this->totales($this->entregasDelMes($anteriorInicio, $anteriorInicio->copy()->endOfMonth()));
+        $anterior = $this->totales($this->soloTipo($this->entregasDelMes($anteriorInicio, $anteriorInicio->copy()->endOfMonth()), 'insumo'));
 
-        $departamentos = $salidas
-            ->groupBy('departamento_id')
-            ->map(function (Collection $actas) {
-                $productos = $this->agruparProductos($actas);
-
-                return (object) [
-                    'departamento' => $actas->first()->departamento,
-                    'actas' => $actas->sortBy([['fecha', 'asc'], ['id', 'asc']])->values(),
-                    'productos' => $productos,
-                    'unidades' => $productos->sum('cantidad'),
-                    'valor' => $productos->sum('valor'),
-                ];
-            })
-            ->sortBy([['unidades', 'desc'], [fn ($a, $b) => strcmp($a->departamento->nombre, $b->departamento->nombre)]])
-            ->values();
+        $departamentos = $this->porCentro($salidas);
 
         // Actas anuladas DURANTE el mes (constancia). Las de meses anteriores se descuentan del consumo de este mes.
         $anuladas = Salida::query()
             ->where('estado', 'anulada')
             ->whereBetween('anulada_at', [$inicio, $fin])
-            ->with(['departamento', 'detalles.producto', 'anuladaPor'])
+            ->with(['departamento', 'detalles.producto.categoria', 'anuladaPor'])
             ->orderBy('anulada_at')->orderBy('id')
             ->get()
             ->each(fn (Salida $s) => $s->setAttribute('de_mes_anterior', $s->fecha->lt($inicio)));
 
         $totales = $this->totales($salidas);
-        $totales->devuelto_meses_anteriores = (int) $anuladas->where('de_mes_anterior', true)->flatMap->detalles->sum('cantidad');
+        $totales->devuelto_meses_anteriores = (int) $anuladas->where('de_mes_anterior', true)->flatMap->detalles
+            ->filter(fn ($d) => self::tipoDe($d->producto) === 'insumo')->sum('cantidad');
         $totales->consumo_neto = $totales->unidades - $totales->devuelto_meses_anteriores;
 
         // Consumo agrupado por Departamento (tabla areas: Salud, Educación…) con sus centros de costo debajo
@@ -77,7 +70,9 @@ class InformeMensual
             ->sortBy([['unidades', 'desc'], [fn ($a, $b) => strcmp($a->departamento->nombre ?? '~', $b->departamento->nombre ?? '~')]])
             ->values();
 
-        $stock = $this->stock($inicio, $fin);
+        $stockTodo = $this->stock($inicio, $fin);
+        $stock = $stockTodo->filter(fn ($f) => self::tipoDe($f->producto) === 'insumo')->values();
+        $stockEquipos = $stockTodo->filter(fn ($f) => self::tipoDe($f->producto) === 'equipo')->values();
 
         // Entregas del mes con solicitud y directas
         $conSolicitud = $salidas->whereNotNull('solicitud_id');
@@ -97,16 +92,71 @@ class InformeMensual
             'productos' => $this->agruparProductos($salidas),
             'actasAnuladas' => $anuladas,
             'anuladas' => $anuladas->count(),
-            'solicitudes' => $this->solicitudes($inicio, $fin, $stock),
+            'solicitudes' => $this->solicitudes($inicio, $fin, $stockTodo),
             'stock' => $stock,
-            'stockTotales' => (object) [
-                'inicial' => $stock->sum('inicial'),
-                'ingresos' => $stock->sum('ingresos'),
-                'entregas' => $stock->sum('entregas'),
-                'cierre' => $stock->sum('cierre'),
-                'bajo_minimo' => $stock->where('estado', 'bajo_minimo')->count(),
-                'agotados' => $stock->where('estado', 'agotado')->count(),
+            'stockTotales' => $this->stockTotales($stock),
+            // Equipos y otros artículos (computadores, impresoras, celulares…): sección aparte
+            'equipos' => (object) [
+                'centros' => $this->porCentro($salidasEquipos),
+                'productos' => $this->agruparProductos($salidasEquipos),
+                'totales' => $this->totales($salidasEquipos),
+                'stock' => $stockEquipos,
+                'stockTotales' => $this->stockTotales($stockEquipos),
+                'porTipo' => $this->agruparProductos($salidasEquipos)
+                    ->groupBy(fn ($p) => $p->producto->categoria?->tipoCategoria?->nombre ?? 'Sin tipo')
+                    ->map(fn (Collection $g, $tipo) => (object) ['tipo' => $tipo, 'productos' => $g->count(), 'unidades' => $g->sum('cantidad')])
+                    ->sortBy([['unidades', 'desc'], ['tipo', 'asc']])
+                    ->values(),
+                'hay' => $salidasEquipos->isNotEmpty() || $stockEquipos->isNotEmpty(),
             ],
+        ];
+    }
+
+    /** 'insumo' si el tipo de su categoría cuenta como insumo (o no tiene tipo); si no, 'equipo' (se informa aparte). */
+    public static function tipoDe($producto): string
+    {
+        return ($producto?->categoria?->esInsumo() ?? true) ? 'insumo' : 'equipo';
+    }
+
+    /** Copia de las actas solo con las líneas del tipo pedido; las que no tienen ninguna quedan fuera. */
+    private function soloTipo(Collection $salidas, string $tipo): Collection
+    {
+        return $salidas
+            ->map(fn (Salida $s) => (clone $s)->setRelation('detalles',
+                $s->detalles->filter(fn ($d) => self::tipoDe($d->producto) === $tipo)->values()))
+            ->filter(fn (Salida $s) => $s->detalles->isNotEmpty())
+            ->values();
+    }
+
+    /** Entregas agrupadas por centro de costo, de mayor a menor cantidad. */
+    private function porCentro(Collection $salidas): Collection
+    {
+        return $salidas
+            ->groupBy('departamento_id')
+            ->map(function (Collection $actas) {
+                $productos = $this->agruparProductos($actas);
+
+                return (object) [
+                    'departamento' => $actas->first()->departamento,
+                    'actas' => $actas->sortBy([['fecha', 'asc'], ['id', 'asc']])->values(),
+                    'productos' => $productos,
+                    'unidades' => $productos->sum('cantidad'),
+                    'valor' => $productos->sum('valor'),
+                ];
+            })
+            ->sortBy([['unidades', 'desc'], [fn ($a, $b) => strcmp($a->departamento->nombre, $b->departamento->nombre)]])
+            ->values();
+    }
+
+    private function stockTotales(Collection $stock): object
+    {
+        return (object) [
+            'inicial' => $stock->sum('inicial'),
+            'ingresos' => $stock->sum('ingresos'),
+            'entregas' => $stock->sum('entregas'),
+            'cierre' => $stock->sum('cierre'),
+            'bajo_minimo' => $stock->where('estado', 'bajo_minimo')->count(),
+            'agotados' => $stock->where('estado', 'agotado')->count(),
         ];
     }
 

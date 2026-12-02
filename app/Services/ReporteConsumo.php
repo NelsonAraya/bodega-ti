@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Producto;
+use App\Models\TipoCategoria;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -20,7 +21,9 @@ use Illuminate\Support\Facades\DB;
 class ReporteConsumo
 {
     /**
-     * @param  array{desde?:string|null,hasta?:string|null,categoria_id?:int|null,producto_id?:int|null,departamento_id?:int|null}  $filtros
+     * tipo: 'insumo' (tipos que cuentan como insumo) | 'otros' | id de un tipo de categoría; null o 'todos' = sin filtrar.
+     *
+     * @param  array{desde?:string|null,hasta?:string|null,tipo?:string|null,categoria_id?:int|null,producto_id?:int|null,departamento_id?:int|null}  $filtros
      */
     public function base(array $filtros): Builder
     {
@@ -37,6 +40,7 @@ class ReporteConsumo
             ->whereNotNull('m.departamento_id')
             ->when($filtros['desde'] ?? null, fn ($q, $d) => $q->where('m.fecha', '>=', Carbon::parse($d)->startOfDay()))
             ->when($filtros['hasta'] ?? null, fn ($q, $h) => $q->where('m.fecha', '<=', Carbon::parse($h)->endOfDay()))
+            ->when(TipoCategoria::categoriasDelFiltro($filtros['tipo'] ?? null), fn ($q, $categorias) => $q->whereIn('p.categoria_id', $categorias))
             ->when($filtros['categoria_id'] ?? null, fn ($q, $id) => $q->where('p.categoria_id', $id))
             ->when($filtros['producto_id'] ?? null, fn ($q, $id) => $q->where('m.producto_id', $id))
             ->when($filtros['departamento_id'] ?? null, fn ($q, $id) => $q->where('m.departamento_id', $id));
@@ -135,11 +139,11 @@ class ReporteConsumo
      *
      * @return Collection<int, object>
      */
-    public function proyeccion(int $dias = 90, ?int $categoriaId = null): Collection
+    public function proyeccion(int $dias = 90, ?int $categoriaId = null, ?string $tipo = null): Collection
     {
         $desde = now()->subDays($dias)->startOfDay();
 
-        $consumo = $this->base(['desde' => $desde->toDateString(), 'categoria_id' => $categoriaId])
+        $consumo = $this->base(['desde' => $desde->toDateString(), 'categoria_id' => $categoriaId, 'tipo' => $tipo])
             ->groupBy('m.producto_id')
             ->selectRaw('m.producto_id, -SUM(m.cantidad) AS unidades')
             ->pluck('unidades', 'm.producto_id');
@@ -147,6 +151,7 @@ class ReporteConsumo
         return Producto::activos()
             ->with('categoria')
             ->when($categoriaId, fn ($q, $id) => $q->where('categoria_id', $id))
+            ->when(TipoCategoria::categoriasDelFiltro($tipo), fn ($q, $categorias) => $q->whereIn('categoria_id', $categorias))
             ->orderBy('nombre')
             ->get()
             ->map(function (Producto $p) use ($consumo, $dias) {

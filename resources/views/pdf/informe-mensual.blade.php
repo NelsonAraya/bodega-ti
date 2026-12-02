@@ -439,12 +439,103 @@
         @endif
     </div>
 
+    @php($eq = $informe->equipos)
+    @if ($eq->hay)
+        <div class="seccion">9. Equipos y otros artículos</div>
+        <p class="nota" style="margin: 0 0 4px;">
+            Artículos de tipos que no cuentan como insumo (computadores, impresoras, celulares, etc.). Se informan aparte y no se suman al consumo de las secciones anteriores.
+        </p>
+        @if ($eq->porTipo->isNotEmpty())
+            <table class="detalle" style="width: 60%; margin-bottom: 6px;">
+                <thead>
+                    <tr><th>Tipo</th><th class="r" style="width: 70px;">Artículos</th><th class="r" style="width: 60px;">Unidades</th></tr>
+                </thead>
+                <tbody>
+                    @foreach ($eq->porTipo as $g)
+                        <tr><td>{{ $g->tipo }}</td><td class="r">{{ $g->productos }}</td><td class="r">{{ $n($g->unidades) }}</td></tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+        @if ($eq->centros->isEmpty())
+            <div class="obs">No se entregaron equipos ni otros artículos durante el mes.</div>
+        @else
+            <table class="detalle">
+                <thead>
+                    <tr>
+                        <th>Centro de costo / artículo</th>
+                        <th style="width: 60px;">Unidad</th>
+                        <th class="r" style="width: 55px;">Cantidad</th>
+                        <th style="width: 150px;">Entregado con acta(s)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($eq->centros as $c)
+                        <tr style="background: #eef2ff;">
+                            <td colspan="2"><strong>{{ $c->departamento->nombre }}</strong> <span style="color: #6b7280;">· {{ $c->departamento->area?->nombre ?? 'sin departamento' }}</span></td>
+                            <td class="r"><strong>{{ $n($c->unidades) }}</strong></td>
+                            <td></td>
+                        </tr>
+                        @foreach ($c->productos as $p)
+                            <tr>
+                                <td style="padding-left: 16px;">{{ $p->producto->nombre }} <span style="color: #6b7280; font-size: 8px;">· {{ $p->producto->categoria?->tipoCategoria?->nombre }}</span></td>
+                                <td>{{ $p->producto->unidad_medida }}</td>
+                                <td class="r">{{ $n($p->cantidad) }}</td>
+                                <td style="font-size: 8.5px;">{{ implode(', ', $p->folios) }}</td>
+                            </tr>
+                        @endforeach
+                    @endforeach
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="2" class="r">TOTAL ({{ $eq->totales->actas }} acta(s))</td>
+                        <td class="r">{{ $n($eq->totales->unidades) }}</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        @endif
+
+        @if ($eq->stock->isNotEmpty())
+            <div class="bloque">
+                <p class="nota" style="margin: 8px 0 4px;"><strong>Movimiento de stock de equipos y otros artículos</strong> (según kardex):</p>
+                <table class="detalle">
+                    <thead>
+                        <tr>
+                            <th style="width: 70px;">Código</th>
+                            <th>Descripción</th>
+                            <th style="width: 52px;">Unidad</th>
+                            <th class="r" style="width: 50px;">Stock inicio</th>
+                            <th class="r" style="width: 50px;">Ingresos</th>
+                            <th class="r" style="width: 50px;">Entregas</th>
+                            <th class="r" style="width: 50px;">Stock cierre</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($eq->stock as $s)
+                            <tr>
+                                <td>{{ $s->producto->codigo }}</td>
+                                <td>{{ $s->producto->nombre }}</td>
+                                <td>{{ $s->producto->unidad_medida }}</td>
+                                <td class="r">{{ $n($s->inicial) }}</td>
+                                <td class="r">{{ $s->ingresos ? $n($s->ingresos) : '' }}</td>
+                                <td class="r">{{ $s->entregas ? $n($s->entregas) : '' }}</td>
+                                <td class="r"><strong>{{ $n($s->cierre) }}</strong></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    @endif
+
     <div class="nota">
         Notas: las entregas del mes consideran las actas emitidas en el mes que no estaban anuladas al cierre del mes;
         las anulaciones se informan en el mes en que se realizan (sección 8). En los folios de actas, la solicitud que
         despachó cada acta aparece entre paréntesis. Las fechas de las actas las registra el sistema
         automáticamente, por lo que este informe no cambia al generarlo nuevamente. El stock mínimo corresponde a la
         configuración vigente. Las unidades suman insumos de distinto tipo (resmas, cartuchos, etc.).
+        El consumo y el stock (secciones 1 a 5 y 7) consideran solo insumos; los equipos y otros artículos se informan en la sección 9.
     </div>
 
     {{-- Firma única, centrada en la página --}}

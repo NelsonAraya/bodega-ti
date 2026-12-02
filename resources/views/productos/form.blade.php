@@ -31,8 +31,12 @@
                         <x-input-label for="categoria_id" value="Categoría *" />
                         <x-select-input id="categoria_id" name="categoria_id" class="mt-1 block w-full" required>
                             <option value="">— Seleccione —</option>
-                            @foreach ($categorias as $categoria)
-                                <option value="{{ $categoria->id }}" @selected(old('categoria_id', $producto->categoria_id) == $categoria->id)>{{ $categoria->nombre }}</option>
+                            @foreach ($categorias->groupBy(fn ($c) => $c->tipoCategoria?->nombre ?? 'Sin tipo') as $tipo => $grupo)
+                                <optgroup label="{{ $tipo }}">
+                                    @foreach ($grupo as $categoria)
+                                        <option value="{{ $categoria->id }}" @selected(old('categoria_id', $producto->categoria_id) == $categoria->id)>{{ $categoria->nombre }}</option>
+                                    @endforeach
+                                </optgroup>
                             @endforeach
                         </x-select-input>
                         <x-input-error :messages="$errors->get('categoria_id')" class="mt-2" />

@@ -24,7 +24,7 @@ class MantenedoresTest extends TestCase
 
     public function test_todas_las_pantallas_cargan(): void
     {
-        foreach (['dashboard', 'productos.index', 'productos.create', 'categorias.index', 'categorias.create',
+        foreach (['dashboard', 'productos.index', 'productos.create', 'categorias.index', 'categorias.create', 'tipos-categoria.index', 'tipos-categoria.create',
             'departamentos.index', 'departamentos.create', 'receptores.index', 'receptores.create',
             'proveedores.index', 'proveedores.create'] as $ruta) {
             $this->get(route($ruta))->assertOk();

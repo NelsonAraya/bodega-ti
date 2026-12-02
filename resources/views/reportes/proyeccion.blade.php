@@ -19,15 +19,7 @@
             @include('reportes._pestanas')
 
             <form method="GET" class="flex flex-wrap items-end gap-2">
-                <div>
-                    <x-input-label value="Categoría" class="text-xs" />
-                    <x-select-input name="categoria_id">
-                        <option value="">Todas</option>
-                        @foreach ($categorias as $c)
-                            <option value="{{ $c->id }}" @selected(request('categoria_id') == $c->id)>{{ $c->nombre }}</option>
-                        @endforeach
-                    </x-select-input>
-                </div>
+                @include('reportes._filtro-tipo', ['tipoActual' => $tipo])
                 <x-secondary-button type="submit">Filtrar</x-secondary-button>
                 <x-boton-excel class="ms-auto" />
             </form>

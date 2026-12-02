@@ -17,6 +17,7 @@ class InformeMensualExport
             "Mes: {$nombreMes} (del {$informe->inicio->format('d-m-Y')} al {$informe->fin->format('d-m-Y')})",
             sprintf('Totales: %s actas · %s centros de costo · %s unidades',
                 $t->actas, $t->departamentos, number_format($t->unidades, 0, ',', '.')),
+            'Consumo y stock: solo insumos (los equipos y otros artículos van en la hoja Equipos).',
             'Entregas: actas del mes no anuladas al cierre del mes'.($informe->anuladas ? "; {$informe->anuladas} acta(s) anulada(s) en el mes en la hoja Anuladas" : '').'.',
         ];
         $so = $informe->solicitudes;
@@ -79,7 +80,7 @@ class InformeMensualExport
             $s->anulada_at, $s->anuladaPor?->name, $s->motivo_anulacion,
         ]));
 
-        return (new ExcelExport)
+        $excel = (new ExcelExport)
             ->hoja('Resumen', "Informe mensual de consumo · {$nombreMes}", $info, [
                 ['#', 'entero'], ['Centro de costo', 'texto'], ['Departamento', 'texto'], ['Actas', 'entero'],
                 ['N° de actas', 'texto'], ['Unidades', 'entero'], ['% del total', 'porcentaje'],
@@ -129,7 +130,37 @@ class InformeMensualExport
                 ['Folio', 'texto'], ['Fecha', 'fecha_hora'], ['Acta de', 'texto'], ['Centro de costo', 'texto'], ['Recibió', 'texto'],
                 ['Código', 'texto'], ['Producto', 'texto'], ['Cantidad', 'entero'],
                 ['Anulada el', 'fecha_hora'], ['Anulada por', 'texto'], ['Motivo', 'texto'],
-            ], $anuladas)
-            ->descargar(ExcelExport::nombreArchivo('Informe consumo '.$informe->mes->format('Y-m')));
+            ], $anuladas);
+
+        // Equipos y otros artículos: aparte, no se suman al consumo de insumos
+        $eq = $informe->equipos;
+        if ($eq->hay) {
+            $equipos = $eq->centros->flatMap(fn ($c) => $c->productos->map(fn ($p) => [
+                $c->departamento->area?->nombre, $c->departamento->nombre, $p->producto->categoria?->tipoCategoria?->nombre,
+                $p->producto->codigo, $p->producto->nombre,
+                $p->producto->categoria?->nombre, $p->producto->unidad_medida, $p->cantidad, implode(', ', $p->folios),
+            ]));
+            $excel->hoja('Equipos', "Equipos y otros artículos entregados · {$nombreMes}", [
+                ...$info,
+                'Artículos de tipos que no cuentan como insumo (computadores, celulares, etc.). No se suman al consumo de las otras hojas.',
+            ], [
+                ['Departamento', 'texto'], ['Centro de costo', 'texto'], ['Tipo', 'texto'], ['Código', 'texto'], ['Artículo', 'texto'],
+                ['Categoría', 'texto'], ['Unidad', 'texto'], ['Cantidad', 'entero'], ['Entregado con acta(s)', 'texto'],
+            ], $equipos, totales: [7 => $eq->totales->unidades]);
+
+            $est = $eq->stockTotales;
+            $excel->hoja('Stock equipos', "Movimiento de stock de equipos y otros · {$nombreMes}", [
+                ...$info,
+                "Stock al inicio + ingresos − entregas = stock al cierre del {$informe->fin->format('d-m-Y')} (según kardex).",
+            ], [
+                ['Tipo', 'texto'], ['Código', 'texto'], ['Artículo', 'texto'], ['Categoría', 'texto'], ['Unidad', 'texto'],
+                ['Stock inicio', 'entero'], ['Ingresos', 'entero'], ['Entregas', 'entero'], ['Stock cierre', 'entero'],
+            ], $eq->stock->map(fn ($s) => [
+                $s->producto->categoria?->tipoCategoria?->nombre, $s->producto->codigo, $s->producto->nombre, $s->producto->categoria?->nombre, $s->producto->unidad_medida,
+                $s->inicial, $s->ingresos, $s->entregas, $s->cierre,
+            ]), totales: [5 => $est->inicial, 6 => $est->ingresos, 7 => $est->entregas, 8 => $est->cierre]);
+        }
+
+        return $excel->descargar(ExcelExport::nombreArchivo('Informe consumo '.$informe->mes->format('Y-m')));
     }
 }

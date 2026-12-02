@@ -62,7 +62,7 @@ class AtaquesTest extends TestCase
             'usuario' => $this->admin->id, 'producto' => $this->carta->id, 'departamento' => $this->finanzas->id,
             'categoria' => 1, 'area' => 1, 'receptor' => 1, 'proveedor' => 1];
 
-        $nombres = ['desde', 'hasta', 'mes', 'producto_id', 'departamento_id', 'area_id', 'categoria_id', 'tipo',
+        $nombres = ['desde', 'hasta', 'mes', 'producto_id', 'departamento_id', 'area_id', 'categoria_id', 'tipo_categoria_id', 'tipo',
             'estado', 'q', 'buscar', 'periodo', 'metrica', 'solicitud', 'page', 'activo', 'orden', 'descargar', 'formato'];
         $cargas = [
             "' OR 1=1 -- ", '1; DROP TABLE productos; --', '<script>alert(1)</script>', '../../.env',

@@ -39,15 +39,7 @@
                         <x-text-input type="date" name="hasta" value="{{ request('hasta', $hasta->toDateString()) }}" x-bind:disabled="periodo !== 'personalizado'" />
                     </div>
                 </div>
-                <div>
-                    <x-input-label value="Categoría" class="text-xs" />
-                    <x-select-input name="categoria_id">
-                        <option value="">Todas</option>
-                        @foreach ($categorias as $c)
-                            <option value="{{ $c->id }}" @selected(request('categoria_id') == $c->id)>{{ $c->nombre }}</option>
-                        @endforeach
-                    </x-select-input>
-                </div>
+                @include('reportes._filtro-tipo', ['tipoActual' => $tipo])
                 <div>
                     <x-input-label value="Producto" class="text-xs" />
                     <x-select-input name="producto_id" class="w-full sm:w-56">

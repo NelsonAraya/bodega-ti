@@ -44,6 +44,7 @@
                 Informe de <strong>{{ $nombreMes }}</strong> ({{ $informe->inicio->format('d-m-Y') }} al {{ $informe->fin->format('d-m-Y') }}).
                 Considera las actas de entrega del mes que no estaban anuladas al cierre del mes; las anulaciones se informan
                 en el mes en que se hacen. Por eso el informe de un mes ya cerrado no cambia al generarlo de nuevo.
+                El consumo y el stock consideran solo <strong>insumos</strong>; los equipos y otros artículos se informan en una sección aparte.
             </p>
 
             @if ($t->devuelto_meses_anteriores > 0)
@@ -268,6 +269,97 @@
                     </table>
                 </div>
             </section>
+
+            {{-- Equipos y otros artículos: aparte, no se suman al consumo de insumos --}}
+            @php($eq = $informe->equipos)
+            @if ($eq->hay)
+                <section class="rounded-lg border border-yellow-200 bg-white shadow-sm">
+                    <div class="border-b border-yellow-100 px-5 py-4">
+                        <h3 class="font-semibold text-gray-800">Equipos y otros artículos</h3>
+                        <p class="text-xs text-gray-500">Artículos de tipos que no cuentan como insumo (computadores, impresoras, celulares, etc.). Se informan aparte y no se suman al consumo ni al stock de insumos.</p>
+                        @if ($eq->porTipo->isNotEmpty())
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                @foreach ($eq->porTipo as $g)
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-yellow-50 px-3 py-1 text-xs text-yellow-800 ring-1 ring-inset ring-yellow-200">
+                                        {{ $g->tipo }} <strong>{{ $n($g->unidades) }}</strong>
+                                    </span>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                    @if ($eq->centros->isEmpty())
+                        <p class="px-5 py-4 text-sm text-gray-500">No se entregaron equipos ni otros artículos en {{ $nombreMes }}.</p>
+                    @else
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full text-sm">
+                                <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                                    <tr>
+                                        <th class="px-5 py-2">Centro de costo / artículo</th>
+                                        <th class="px-5 py-2 text-right">Cantidad</th>
+                                        <th class="px-5 py-2">Entregado con acta(s)</th>
+                                    </tr>
+                                </thead>
+                                @foreach ($eq->centros as $c)
+                                    <tbody class="border-t border-gray-200">
+                                        <tr class="bg-indigo-50/50">
+                                            <td class="px-5 py-2 font-semibold text-gray-800">{{ $c->departamento->nombre }} <span class="font-normal text-gray-500">· {{ $c->departamento->area?->nombre ?? 'sin departamento' }}</span></td>
+                                            <td class="px-5 py-2 text-right font-semibold">{{ $n($c->unidades) }}</td>
+                                            <td></td>
+                                        </tr>
+                                        @foreach ($c->productos as $p)
+                                            <tr class="border-t border-gray-100">
+                                                <td class="py-1.5 pe-5 ps-10 text-gray-700">{{ $p->producto->nombre }} <span class="font-mono text-xs text-gray-400">{{ $p->producto->codigo }}</span>
+                                                    <span class="text-xs text-gray-500">· {{ $p->producto->categoria?->tipoCategoria?->nombre }}</span></td>
+                                                <td class="whitespace-nowrap px-5 py-1.5 text-right">{{ $n($p->cantidad) }} <span class="text-xs text-gray-500">{{ $p->producto->unidad_medida }}</span></td>
+                                                <td class="px-5 py-1.5 font-mono text-xs">{{ implode(', ', $p->folios) }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                @endforeach
+                                <tfoot class="border-t border-gray-200 bg-gray-50 font-semibold">
+                                    <tr>
+                                        <td class="px-5 py-2 text-right">Total ({{ $eq->totales->actas }} acta(s))</td>
+                                        <td class="px-5 py-2 text-right">{{ $n($eq->totales->unidades) }}</td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    @endif
+
+                    @if ($eq->stock->isNotEmpty())
+                        <div class="border-t border-gray-100 px-5 pb-2 pt-4 text-xs font-medium uppercase tracking-wider text-gray-500">Movimiento de stock de equipos y otros</div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                                    <tr>
+                                        <th class="px-5 py-2">Artículo</th>
+                                        <th class="px-5 py-2 text-right">Stock inicio</th>
+                                        <th class="px-5 py-2 text-right">Ingresos</th>
+                                        <th class="px-5 py-2 text-right">Entregas</th>
+                                        <th class="px-5 py-2 text-right">Stock cierre</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100">
+                                    @foreach ($eq->stock as $s)
+                                        <tr>
+                                            <td class="px-5 py-2">
+                                                <a href="{{ route('kardex.productos', ['producto_id' => $s->producto->id, 'desde' => $informe->inicio->toDateString(), 'hasta' => $informe->fin->toDateString()]) }}"
+                                                   class="hover:text-indigo-700">{{ $s->producto->nombre }}</a>
+                                                <span class="font-mono text-xs text-gray-400">{{ $s->producto->codigo }}</span>
+                                            </td>
+                                            <td class="px-5 py-2 text-right">{{ $n($s->inicial) }}</td>
+                                            <td class="px-5 py-2 text-right text-green-700">{{ $s->ingresos ? $n($s->ingresos) : '' }}</td>
+                                            <td class="px-5 py-2 text-right text-blue-700">{{ $s->entregas ? $n($s->entregas) : '' }}</td>
+                                            <td class="px-5 py-2 text-right font-semibold">{{ $n($s->cierre) }} <span class="text-xs font-normal text-gray-500">{{ $s->producto->unidad_medida }}</span></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </section>
+            @endif
 
             {{-- Actas anuladas en el mes (por fecha de anulación) --}}
             <section class="rounded-lg border border-red-200 bg-white shadow-sm">

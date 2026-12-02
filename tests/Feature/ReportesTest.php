@@ -157,7 +157,7 @@ class ReportesTest extends TestCase
         $this->assertCount(6, $r->viewData('meses'));
         $this->assertSame('Finanzas', $r->viewData('topDepartamentos')->first()->nombre);
 
-        $r->assertSee('Unidades entregadas por mes')
+        $r->assertSee('Insumos entregados por mes')
             ->assertSee('Centros de costo con más consumo')
             ->assertSee('Alertas de stock mínimo')
             ->assertSee(route('reportes.consumo'));
