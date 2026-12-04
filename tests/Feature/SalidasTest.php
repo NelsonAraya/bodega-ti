@@ -124,12 +124,34 @@ class SalidasTest extends TestCase
         $this->assertSame(0, Movimiento::where('tipo', 'salida')->count());
     }
 
-    public function test_receptor_debe_pertenecer_al_departamento(): void
+    public function test_una_persona_puede_recibir_para_otro_centro_de_costo(): void
     {
         $otroDepto = Departamento::where('nombre', 'Informática')->first();
 
-        $this->post(route('salidas.store'), $this->datos(['departamento_id' => $otroDepto->id]))
-            ->assertSessionHasErrors('receptor_id');
+        $this->get(route('salidas.create'))->assertOk()->assertSee($this->receptor->nombre);
+        $this->post(route('salidas.store'), $this->datos(['departamento_id' => $otroDepto->id]))->assertSessionHasNoErrors();
+
+        $salida = Salida::first();
+        $this->assertSame($otroDepto->id, $salida->departamento_id);
+        $this->assertSame($this->receptor->id, $salida->receptor_id);
+        $this->assertSame($this->depto->id, $this->receptor->fresh()->departamento_id); // su ficha no cambia
+    }
+
+    public function test_receptor_desactivado_no_se_puede_elegir(): void
+    {
+        $this->receptor->update(['activo' => false]);
+
+        $this->post(route('salidas.store'), $this->datos())->assertSessionHasErrors('receptor_id');
+        $this->assertSame(0, Salida::count());
+    }
+
+    public function test_persona_nueva_con_rut_ya_registrado_indica_quien_es(): void
+    {
+        $this->receptor->update(['rut' => '76.086.428-5']);
+        $datos = $this->datos(['nuevo_receptor' => 1, 'nuevo_nombre' => 'Otro Nombre', 'nuevo_rut' => '76.086.428-5']);
+        unset($datos['receptor_id']);
+
+        $this->post(route('salidas.store'), $datos)->assertSessionHasErrors(['nuevo_rut' => "Este RUT ya está registrado: {$this->receptor->nombre} ({$this->depto->nombre}). Desmarque «persona nueva» y búsquela en la lista (puede recibir para cualquier centro de costo)."]);
         $this->assertSame(0, Salida::count());
     }
 

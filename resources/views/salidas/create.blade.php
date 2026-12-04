@@ -8,11 +8,12 @@
     $opcionesProductos = $categorias->flatMap(fn ($c) => $c->productos->map(fn ($p) => [
         'id' => $p->id, 'texto' => $p->nombre, 'detalle' => $p->codigo.' · '.$c->nombre, 'claves' => $p->codigo,
     ]))->sortBy('texto', SORT_NATURAL | SORT_FLAG_CASE)->values();
-    $receptoresJs = $receptores->map(fn ($r) => [
+    // Quien recibe: TODAS las personas (pueden recibir para cualquier centro de costo). Se busca por nombre, RUT, cargo o centro.
+    $opcionesReceptores = $receptores->map(fn ($r) => [
         'id' => $r->id,
-        'nombre' => $r->nombre,
-        'detalle' => collect([$r->rut_formateado, $r->cargo])->filter()->join(' · '),
-        'departamento_id' => $r->departamento_id,
+        'texto' => $r->nombre,
+        'detalle' => collect([$r->rut_formateado, $r->cargo, $r->departamento?->nombre])->filter()->join(' · '),
+        'claves' => $r->rut,
     ])->values();
     $itemsIniciales = old('items', [['producto_id' => '', 'cantidad' => 1]]);
     $departamentoInicial = old('departamento_id', $solicitud?->departamento_id ?? '');
@@ -28,11 +29,11 @@
         }
         $sinStock = $solicitud->detalles->filter(fn ($d) => $d->saldo > 0 && ! $productosInfo->has($d->producto_id));
 
-        // Quien recibe: se propone a quien pidió (si ya es receptor del centro de costo, se elige; si no, persona nueva)
+        // Quien recibe: se propone a quien pidió (si ya está registrado, en cualquier centro, se elige; si no, persona nueva)
         if (! old('_token')) {
-            $receptor = $receptores->where('departamento_id', $solicitud->departamento_id)->first(fn ($r) =>
-                ($solicitud->solicitante_rut && $r->rut === $solicitud->solicitante_rut)
-                || mb_strtolower(trim($r->nombre)) === mb_strtolower(trim($solicitud->solicitante_nombre)));
+            $receptor = ($solicitud->solicitante_rut ? $receptores->firstWhere('rut', $solicitud->solicitante_rut) : null)
+                ?? $receptores->sortByDesc(fn ($r) => (int) ($r->departamento_id === $solicitud->departamento_id))
+                    ->first(fn ($r) => mb_strtolower(trim($r->nombre)) === mb_strtolower(trim($solicitud->solicitante_nombre)));
             if ($receptor) {
                 $receptorInicial = (string) $receptor->id;
             } else {
@@ -89,7 +90,7 @@
             @endif
 
             <form method="POST" action="{{ route('salidas.store') }}"
-                  x-data="salidaForm(@js($itemsIniciales), @js($productosInfo), @js($receptoresJs), @js($porEntregar))"
+                  x-data="salidaForm(@js($itemsIniciales), @js($productosInfo), @js($porEntregar))"
                   class="space-y-6">
                 @csrf
                 @if ($solicitud)
@@ -146,13 +147,9 @@
                         </div>
 
                         <div x-show="!nuevoReceptor">
-                            <select name="receptor_id" x-model="receptorId" :disabled="nuevoReceptor || !departamentoId"
-                                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-gray-100">
-                                <option value="" x-text="departamentoId ? (receptoresDelDepto().length ? '— Seleccione —' : 'Sin personas registradas: marque «persona nueva»') : 'Primero seleccione el centro de costo'"></option>
-                                <template x-for="r in receptoresDelDepto()" :key="r.id">
-                                    <option :value="r.id" x-text="r.nombre + (r.detalle ? ' · ' + r.detalle : '')" :selected="r.id == receptorId"></option>
-                                </template>
-                            </select>
+                            <x-buscador-select name="receptor_id" :opciones="$opcionesReceptores" :valor="$receptorInicial" x-model="receptorId"
+                                               placeholder="— Busque por nombre o RUT —" buscar-placeholder="Nombre, RUT, cargo o centro de costo..." />
+                            <p class="mt-1 text-xs text-gray-500">Aparecen todas las personas registradas: una misma persona puede recibir para distintos centros de costo.</p>
                             <x-input-error :messages="$errors->get('receptor_id')" class="mt-2" />
                         </div>
 
@@ -275,20 +272,17 @@
     </div>
 
     <script>
-        function salidaForm(itemsIniciales, productos, receptores, porEntregar) {
+        function salidaForm(itemsIniciales, productos, porEntregar) {
             let seq = 0;
             return {
                 items: itemsIniciales.map(i => ({ ...i, key: seq++ })),
                 productos,
-                receptores,
                 porEntregar,
                 departamentoId: @js((string) $departamentoInicial),
+                // Quien recibe no depende del centro de costo: se mantiene aunque se cambie el centro
                 receptorId: @js((string) $receptorInicial),
                 nuevoReceptor: @js($nuevoInicial),
                 errores: @js($errors->getMessages()),
-                // Al cambiar de departamento, la persona elegida ya no corresponde
-                init() { this.$watch('departamentoId', () => { this.receptorId = ''; }); },
-                receptoresDelDepto() { return this.receptores.filter(r => String(r.departamento_id) === String(this.departamentoId)); },
                 info(item) { return this.productos[item.producto_id] ?? null; },
                 excede(item) { const p = this.info(item); return p && (parseInt(item.cantidad) || 0) > p.max; },
                 agregar() { this.items.push({ producto_id: '', cantidad: 1, key: seq++ }); },

@@ -77,7 +77,8 @@ class SalidaController extends Controller
             'solicitud' => $solicitud,
             'saldos' => $saldos,
             'departamentos' => Departamento::activos()->orderBy('nombre')->get(),
-            'receptores' => Receptor::activos()->orderBy('nombre')->get(['id', 'nombre', 'rut', 'cargo', 'departamento_id']),
+            // Todas las personas activas: alguien puede recibir para distintos centros de costo
+            'receptores' => Receptor::activos()->with('departamento')->orderBy('nombre')->get(),
             'categorias' => $categorias,
             // Para avisar, en una salida directa, que el centro de costo tiene solicitudes aprobadas por entregar
             'porEntregar' => $solicitud ? collect() : Solicitud::aprobadasPorEntregar()->orderBy('fecha')->get(['id', 'folio', 'departamento_id'])
@@ -94,10 +95,20 @@ class SalidaController extends Controller
         $validador = validator($request->all(), [
             'solicitud_id' => ['nullable', 'integer', Rule::exists('solicitudes', 'id')],
             'departamento_id' => ['required', Rule::exists('departamentos', 'id')->where('activo', true)],
+            // Cualquier persona activa, sea cual sea el centro de costo con que se registró
             'receptor_id' => [Rule::requiredIf(! $nuevo), 'nullable',
-                Rule::exists('receptores', 'id')->where('departamento_id', $request->departamento_id)],
+                Rule::exists('receptores', 'id')->where('activo', true)],
             'nuevo_nombre' => [Rule::requiredIf($nuevo), 'nullable', 'string', 'max:150'],
-            'nuevo_rut' => ['nullable', new RutValido, Rule::unique('receptores', 'rut')],
+            'nuevo_rut' => ['nullable', new RutValido, function ($atributo, $rut, $falla) use ($nuevo) {
+                $existente = $nuevo && $rut ? Receptor::with('departamento')->where('rut', $rut)->first() : null;
+                if ($existente) {
+                    $falla($existente->activo
+                        ? "Este RUT ya está registrado: {$existente->nombre}"
+                            .($existente->departamento ? " ({$existente->departamento->nombre})" : '')
+                            .'. Desmarque «persona nueva» y búsquela en la lista (puede recibir para cualquier centro de costo).'
+                        : "Este RUT ya está registrado a nombre de {$existente->nombre}, pero está desactivado. Actívelo en Mantenedores › Receptores.");
+                }
+            }],
             'nuevo_cargo' => ['nullable', 'string', 'max:120'],
             'numero_solicitud' => ['nullable', 'string', 'max:50'],
             'motivo' => ['nullable', 'string', 'max:255'],
@@ -112,8 +123,7 @@ class SalidaController extends Controller
             'items.*.producto_id.distinct' => 'El producto está repetido en el detalle.',
             'items.*.cantidad.min' => 'La cantidad debe ser mayor a 0.',
             'receptor_id.required' => 'Seleccione quién recibe.',
-            'receptor_id.exists' => 'La persona seleccionada no pertenece al centro de costo.',
-            'nuevo_rut.unique' => 'Ya existe un receptor con este RUT. Selecciónelo de la lista.',
+            'receptor_id.exists' => 'La persona seleccionada no existe o está desactivada.',
         ], [
             'departamento_id' => 'centro de costo',
             'nuevo_nombre' => 'nombre de quien recibe',
