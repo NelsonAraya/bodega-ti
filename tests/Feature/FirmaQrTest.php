@@ -223,6 +223,51 @@ class FirmaQrTest extends TestCase
         $this->assertSame('pendiente_firma', $salida->fresh()->estado);
     }
 
+    public function test_otra_persona_firma_en_representacion_con_su_nombre_y_rut(): void
+    {
+        $salida = $this->salidaPorPantalla();
+        $url = $salida->urlFirma();
+        $base = ['metodo' => 'pantalla', 'firma' => $this->firmaPng(), 'conforme' => '1', 'representacion' => '1'];
+
+        $this->get($url)->assertOk()->assertSee('No soy María González, firmo en su nombre');
+
+        // Sin nombre, o con un RUT inválido, no firma
+        $this->post($url, $base + ['rut' => '7.654.321-6'])->assertSessionHasErrors('firmante_nombre');
+        $this->post($url, $base + ['rut' => '7.654.321-0', 'firmante_nombre' => 'Juana Pérez'])->assertSessionHasErrors('rut');
+        // Sin marcar «en su nombre», un RUT distinto se rechaza como antes
+        $this->post($url, ['rut' => '7.654.321-6', 'metodo' => 'pantalla', 'firma' => $this->firmaPng(), 'conforme' => '1'])->assertSessionHasErrors('rut');
+        $this->assertSame('pendiente_firma', $salida->fresh()->estado);
+
+        $this->post($url, $base + ['rut' => '7.654.321-6', 'firmante_nombre' => '  juana   PÉREZ '])->assertRedirect($url);
+
+        $salida->refresh();
+        $this->assertSame('firmada', $salida->estado);
+        $this->assertTrue($salida->firma_representacion);
+        $this->assertSame('Juana Pérez', $salida->firma_nombre);
+        $this->assertSame('7654321-6', $salida->firma_rut);
+        $this->assertSame('María González', $salida->recibido_por_nombre, 'el acta sigue a nombre de quien recibe');
+        $this->assertSame(1, Receptor::count(), 'quien firma en representación no se guarda como receptor');
+
+        // La bodega y el PDF muestran quién firmó y en representación de quién
+        $this->actingAs($this->usuario)->get(route('salidas.show', $salida))->assertOk()
+            ->assertSee('Juana Pérez · RUT 7.654.321-6, en representación de María González');
+        $html = view('pdf.acta-entrega', ['salida' => $salida->load(['detalles.producto', 'departamento', 'usuario'])])->render();
+        $this->assertStringContainsString('Firmó en su representación: Juana Pérez, RUT 7.654.321-6.', $html);
+    }
+
+    public function test_si_en_representacion_escribe_el_rut_del_receptor_es_firma_normal(): void
+    {
+        $salida = $this->salidaPorPantalla();
+
+        $this->post($salida->urlFirma(), ['rut' => self::RUT, 'firmante_nombre' => 'Otra', 'representacion' => '1',
+            'metodo' => 'pantalla', 'firma' => $this->firmaPng(), 'conforme' => '1'])->assertSessionHasNoErrors();
+
+        $salida->refresh();
+        $this->assertSame('firmada', $salida->estado);
+        $this->assertFalse($salida->firma_representacion);
+        $this->assertNull($salida->firma_nombre);
+    }
+
     public function test_generar_qr_nuevo_invalida_el_anterior(): void
     {
         $salida = $this->salidaPorPantalla();

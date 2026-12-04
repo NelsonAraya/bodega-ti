@@ -37,7 +37,16 @@ class Salida extends Model
         'anulada_at' => 'datetime',
         'firma_qr_expira_at' => 'datetime',
         'firmada_at' => 'datetime',
+        'firma_representacion' => 'boolean',
     ];
+
+    /** «Juana Pérez · RUT 12.345.678-9, en representación de María González» (quien firmó por QR). */
+    public function getFirmanteTextoAttribute(): string
+    {
+        return $this->firma_representacion
+            ? "{$this->firma_nombre} · RUT ".Rut::formatear($this->firma_rut).", en representación de {$this->recibido_por_nombre}"
+            : "{$this->recibido_por_nombre} · RUT ".Rut::formatear($this->firma_rut);
+    }
 
     public const METODOS_FIRMA = [
         'pantalla' => 'Firma con el dedo en el celular',

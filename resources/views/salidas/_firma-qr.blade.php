@@ -13,7 +13,7 @@
             <div class="min-w-0 flex-1">
                 <h3 class="mb-2 text-base font-semibold">Firmada desde el celular</h3>
                 <dl class="space-y-1">
-                    <div><dt class="inline font-medium">Firmó:</dt> <dd class="inline">{{ $salida->recibido_por_nombre }} · RUT {{ Rut::formatear($salida->firma_rut) }}</dd></div>
+                    <div><dt class="inline font-medium">Firmó:</dt> <dd class="inline">{{ $salida->firmante_texto }}</dd></div>
                     <div><dt class="inline font-medium">Fecha:</dt> <dd class="inline">{{ $salida->firmada_at?->format('d-m-Y H:i') }}</dd></div>
                     <div><dt class="inline font-medium">Forma:</dt> <dd class="inline">{{ \App\Models\Salida::METODOS_FIRMA[$salida->firma_metodo] ?? $salida->firma_metodo }}</dd></div>
                     <div><dt class="inline font-medium">Conexión (IP):</dt> <dd class="inline font-mono text-xs">{{ $salida->firma_ip }}</dd></div>

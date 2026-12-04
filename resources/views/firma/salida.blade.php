@@ -80,10 +80,30 @@
                 <input type="hidden" name="metodo" :value="metodo">
                 <input type="hidden" name="firma" x-ref="firma">
 
-                <div>
-                    <x-input-label for="rut" value="Su RUT (para confirmar que es usted)" />
-                    <x-text-input id="rut" name="rut" class="mt-1 block w-full" inputmode="text" :value="old('rut')" placeholder="12.345.678-9" required />
-                    <x-input-error :messages="$errors->get('rut')" class="mt-2" />
+                {{-- Quién firma: la persona del acta, u otra en su nombre (p. ej. la secretaria) con su propio nombre y RUT --}}
+                <div x-data="{ representa: @js((bool) old('representacion')) }" class="space-y-3">
+                    <input type="hidden" name="representacion" :value="representa ? 1 : 0">
+
+                    <div x-show="representa" x-cloak class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                        Firma <strong>en representación de {{ $salida->recibido_por_nombre }}</strong>. Escriba sus propios datos: quedarán en el acta.
+                    </div>
+
+                    <div x-show="representa" x-cloak>
+                        <x-input-label for="firmante_nombre" value="Su nombre completo" />
+                        <x-text-input id="firmante_nombre" name="firmante_nombre" class="mt-1 block w-full" :value="old('firmante_nombre')"
+                                      maxlength="150" x-bind:required="representa" x-bind:disabled="!representa" />
+                        <x-input-error :messages="$errors->get('firmante_nombre')" class="mt-2" />
+                    </div>
+
+                    <div>
+                        <label for="rut" class="block text-sm font-medium text-gray-700"
+                               x-text="representa ? 'Su RUT' : 'Su RUT (para confirmar que es usted)'">Su RUT (para confirmar que es usted)</label>
+                        <x-text-input id="rut" name="rut" class="mt-1 block w-full" inputmode="text" :value="old('rut')" placeholder="12.345.678-9" required />
+                        <x-input-error :messages="$errors->get('rut')" class="mt-2" />
+                    </div>
+
+                    <button type="button" @click="representa = !representa" class="text-sm font-medium text-indigo-600 hover:text-indigo-800"
+                            x-text="representa ? @js('Soy '.$salida->recibido_por_nombre) : @js('No soy '.$salida->recibido_por_nombre.', firmo en su nombre')">No soy {{ $salida->recibido_por_nombre }}, firmo en su nombre</button>
                 </div>
 
                 <div>
@@ -142,7 +162,7 @@
                 </x-primary-button>
 
                 <p class="text-center text-xs text-gray-400">
-                    Junto a la firma se registra la fecha, la hora, su RUT y la conexión desde la que firma.
+                    Junto a la firma se registra la fecha, la hora, su nombre y RUT, y la conexión desde la que firma.
                 </p>
             </form>
         </div>

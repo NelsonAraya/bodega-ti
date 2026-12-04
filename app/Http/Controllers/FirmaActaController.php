@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Salida;
+use App\Rules\RutValido;
 use App\Services\CorreoActa;
 use App\Support\ImagenFirma;
 use App\Support\Rut;
+use App\Support\Texto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -58,14 +60,21 @@ class FirmaActaController extends Controller
             return response()->view('firma.salida', ['salida' => $salida, 'estado' => 'error', 'problema' => $problema], 410);
         }
 
+        // En representación: firma otra persona (p. ej. la secretaria) con su propio nombre y RUT (válido).
+        // No se guarda como receptor: queda solo en el acta.
+        $representa = $request->boolean('representacion');
+
         $datos = $request->validate([
-            'rut' => ['required', 'string', 'max:15'],
+            'rut' => array_merge(['required', 'string', 'max:15'], $representa ? [new RutValido] : []),
+            'firmante_nombre' => [Rule::requiredIf($representa), 'nullable', 'string', 'min:3', 'max:150'],
             'metodo' => ['required', Rule::in(array_keys(Salida::METODOS_FIRMA))],
             'firma' => ['exclude_unless:metodo,pantalla', 'required', 'string', 'max:800000'],
             'foto' => ['exclude_unless:metodo,foto', 'required', 'file', 'mimes:jpg,jpeg,png', 'max:10240'],
             'conforme' => ['accepted'],
         ], [
             'rut.required' => 'Ingrese su RUT.',
+            'firmante_nombre.required' => 'Ingrese su nombre completo.',
+            'firmante_nombre.min' => 'Ingrese su nombre completo.',
             'firma.required' => 'Firme en el recuadro antes de enviar.',
             'foto.required' => 'Saque la foto del acta firmada.',
             'foto.mimes' => 'La foto debe ser JPG o PNG.',
@@ -73,8 +82,12 @@ class FirmaActaController extends Controller
             'conforme.accepted' => 'Debe confirmar que recibe conforme.',
         ]);
 
-        if (Rut::limpiar($datos['rut']) !== $salida->recibido_por_rut) {
-            throw ValidationException::withMessages(['rut' => 'El RUT no corresponde a la persona que recibe esta acta.']);
+        $rut = Rut::limpiar($datos['rut']);
+        // Si quien «representa» escribe el RUT del propio receptor, es una firma normal
+        $representa = $representa && $rut !== $salida->recibido_por_rut;
+
+        if (! $representa && $rut !== $salida->recibido_por_rut) {
+            throw ValidationException::withMessages(['rut' => 'El RUT no corresponde a la persona que recibe esta acta. Si firma en su nombre, use «Firmo en su nombre».']);
         }
 
         $base = "actas-firmadas/salidas/{$salida->anio}/{$salida->folio}";
@@ -99,7 +112,9 @@ class FirmaActaController extends Controller
                 $columna => $ruta,
                 'firma_metodo' => $datos['metodo'],
                 'firmada_at' => now(),
-                'firma_rut' => $salida->recibido_por_rut,
+                'firma_rut' => $representa ? $rut : $salida->recibido_por_rut,
+                'firma_representacion' => $representa,
+                'firma_nombre' => $representa ? Texto::nombrePersona($datos['firmante_nombre']) : null,
                 'firma_ip' => $request->ip(),
                 'firma_navegador' => Str::limit((string) $request->userAgent(), 250, ''),
                 'firma_qr_expira_at' => null, // un solo uso

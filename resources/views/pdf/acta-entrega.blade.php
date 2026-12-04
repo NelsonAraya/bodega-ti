@@ -132,6 +132,9 @@
                     @if ($salida->firma_metodo === 'pantalla')
                         <div class="firma-electronica">Firmado electrónicamente desde celular el {{ $salida->firmada_at?->format('d-m-Y H:i') }} hrs., con verificación de RUT.</div>
                     @endif
+                    @if ($salida->firma_representacion)
+                        <div class="firma-electronica">Firmó en su representación: {{ $salida->firma_nombre }}, RUT {{ Rut::formatear($salida->firma_rut) }}.</div>
+                    @endif
                 </div>
             </td>
         </tr>
